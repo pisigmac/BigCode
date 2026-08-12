@@ -1,0 +1,90 @@
+import React, { useState } from 'react';
+import { TerminalPane } from './components/TerminalPane.tsx';
+import { ContextPins } from './components/ContextPins.tsx';
+
+interface ActivePane {
+  id: string;
+  sessionId: string;
+  agent: string;
+  title: string;
+}
+
+export const App: React.FC = () => {
+  const [panes] = useState<ActivePane[]>([
+    { id: 'pane-1', sessionId: 'pane-1', agent: 'agy', title: 'AGY Assistant' },
+    { id: 'pane-2', sessionId: 'pane-2', agent: 'claude', title: 'Claude Code' },
+  ]);
+
+  return (
+    <div className="act-app">
+      <aside className="act-sidebar">
+        <div className="sidebar-header">
+          <div className="logo-badge">ACT</div>
+          <div>
+            <h1>ACT Terminal</h1>
+            <p>Agent Collaboration</p>
+          </div>
+        </div>
+
+        <div className="sidebar-section">
+          <div className="sidebar-section-title">Active Agents</div>
+          <div className="agent-list">
+            {panes.map((pane) => (
+              <div className="agent-item" key={pane.id}>
+                <div className="agent-info">
+                  <span className="status-dot"></span>
+                  <span className="agent-name">{pane.agent}</span>
+                </div>
+                <span className="agent-session">{pane.sessionId}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <ContextPins />
+
+        <div className="sidebar-section">
+          <div className="sidebar-section-title">Workspace Info</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.5' }}>
+            <div><strong>Layout:</strong> Split (2 Panes)</div>
+            <div><strong>Server:</strong> localhost:8080</div>
+          </div>
+        </div>
+
+        <div className="sidebar-footer">
+          <span>ACT v1.0.0</span>
+          <span>Port 8080</span>
+        </div>
+      </aside>
+
+      <main className="act-main">
+        <header className="top-bar">
+          <div className="top-bar-title">
+            <span>Agent Collaboration Workspace</span>
+          </div>
+          <div className="top-bar-actions">
+            <button
+              className="btn-action"
+              onClick={() => window.location.reload()}
+            >
+              Reconnect All
+            </button>
+          </div>
+        </header>
+
+        <div className="terminal-split-wrapper">
+          {panes.map((pane) => (
+            <TerminalPane
+              key={pane.id}
+              sessionId={pane.sessionId}
+              agent={pane.agent}
+              title={pane.title}
+            />
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default App;
