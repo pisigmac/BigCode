@@ -8,7 +8,7 @@ This file tracks every step taken by the implementer subagent, the spec complian
 
 - [x] **Task 1: Project Setup & Package Configurations**
 - [x] **Task 2: Backend Shell Server & PTY Management**
-- [ ] **Task 3: Frontend Terminal Layout & Panel Rendering**
+- [x] **Task 3: Frontend Terminal Layout & Panel Rendering**
 - [ ] **Task 4: Context Capture Engine & State Drawer**
 - [ ] **Task 5: Session Handoff Pipeline**
 - [ ] **Task 6: Cooperative Multi-Agent Loop**
@@ -45,5 +45,18 @@ This file tracks every step taken by the implementer subagent, the spec complian
 - **Review Stage 2 (Code Quality):** CHANGES_REQUESTED. Initial review highlighted potential session leak on duplicate IDs, missing `onExit` handlers, unvalidated JSON input, and socket teardown race conditions.
 - **Fixes Applied:** Added session replacement duplicate check in `PtyManager`, hooked PTY `onExit` handlers, added object validation & positive numeric checks for resize dimensions, added `ws.on('error')`, wrapped `createSession` in try/catch, and added session identity check (`if (ptyManager.getSession(sessionId) === session)`) before teardown in socket `close`/`error` listeners (`01d16d1`).
 - **Final Review:** APPROVED. All 6 tests passing cleanly. Code Quality Reviewer verified teardown guards and input validation.
+
+### Task 3: Frontend Terminal Layout & Panel Rendering
+- **Implementer Subagent:** Frontend Dashboard Specialist (`f636b8f2-b7a6-4d22-9b9e-6a47a01a5953`)
+- **Spec Reviewer:** Spec Reviewer (`d7d9cfa8-d275-4349-b092-73606f98d75e`)
+- **Code Quality Reviewer:** Code Quality Reviewer (`28c8deb9-312b-4782-8fdb-68d912a6e3c2`)
+- **Implementation Steps:**
+  - Created `src/client/index.css` defining dark theme CSS variables, layout grid rules, and xterm canvas styles.
+  - Created `src/client/components/TerminalPane.tsx` implementing xterm.js canvas rendering, `FitAddon` resizing via `ResizeObserver`, WebSocket input/output streaming, and resource disposal on unmount.
+  - Created `src/client/App.tsx` implementing root ACT dashboard layout with sidebar and terminal split panes.
+  - Created `src/client/main.tsx` React DOM entry point.
+- **Review Stage 1 (Spec Compliance):** APPROVED. Spec Reviewer verified xterm integration, socket data flow, and React rendering.
+- **Review Stage 2 (Code Quality):** APPROVED. Code Quality Reviewer confirmed clean resource disposal (ResizeObserver, term.onData, WebSocket, Terminal instance), CSS variable theme structure, and responsive layout calculation.
+
 
 
