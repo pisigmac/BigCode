@@ -7,7 +7,7 @@ This file tracks every step taken by the implementer subagent, the spec complian
 ## Task Progress Overview
 
 - [x] **Task 1: Project Setup & Package Configurations**
-- [ ] **Task 2: Backend Shell Server & PTY Management**
+- [x] **Task 2: Backend Shell Server & PTY Management**
 - [ ] **Task 3: Frontend Terminal Layout & Panel Rendering**
 - [ ] **Task 4: Context Capture Engine & State Drawer**
 - [ ] **Task 5: Session Handoff Pipeline**
@@ -31,4 +31,19 @@ This file tracks every step taken by the implementer subagent, the spec complian
 - **Review Stage 2 (Code Quality):** CHANGES_REQUESTED. The reviewer highlighted that `ws` and `@types/ws` were missing from the dependencies, `react`/`react-dom` were in `devDependencies` instead of `dependencies`, and `rootDir` mismatch in `tsconfig.server.json` would build compiled server code in a nested folder (`dist/server/server/index.js`).
 - **Fixes Applied:** Implementer added `ws`/`@types/ws`, moved React to runtime dependencies, adjusted typescript root directory to `src/server`, added `.gitignore`, and committed fixes (`3fc378a`).
 - **Final Review:** APPROVED. Code Quality Reviewer verified that compilation paths and dependency management now align with our deployment standards.
+
+### Task 2: Backend Shell Server & PTY Management
+- **Implementer Subagent:** Backend Shell Specialist (`68a580c1-e5b0-40d9-9869-ad595b693026`)
+- **Spec Reviewer:** Spec Reviewer (`45a61e6c-ff1d-44f2-b292-45ecc8bd1386`)
+- **Code Quality Reviewer:** Code Quality Reviewer (`b5024e3a-a43e-4c5a-898d-5d4f63114ced`)
+- **Implementation Steps:**
+  - Created `src/server/ptyManager.ts` managing native `node-pty` instances.
+  - Created `src/server/index.ts` hosting the Hono HTTP server and upgrading `/ws` connections to bi-directionally stream terminal stdin/stdout.
+  - Created `tests/ptyManager.test.ts` unit test suite covering PTY lifecycle actions.
+  - Commits: `79319c5`, `fix(pty)` updates.
+- **Review Stage 1 (Spec Compliance):** APPROVED. Spec Reviewer verified all files, session spawning, Hono gateway integration, and Vitest unit coverage.
+- **Review Stage 2 (Code Quality):** CHANGES_REQUESTED. Initial review highlighted potential session leak on duplicate IDs, missing `onExit` handlers, unvalidated JSON input, and socket teardown race conditions.
+- **Fixes Applied:** Added session replacement duplicate check in `PtyManager`, hooked PTY `onExit` handlers, added object validation & positive numeric checks for resize dimensions, added `ws.on('error')`, wrapped `createSession` in try/catch, and added session identity check (`if (ptyManager.getSession(sessionId) === session)`) before teardown in socket `close`/`error` listeners (`01d16d1`).
+- **Final Review:** APPROVED. All 6 tests passing cleanly. Code Quality Reviewer verified teardown guards and input validation.
+
 
