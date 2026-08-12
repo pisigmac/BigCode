@@ -9,7 +9,7 @@ This file tracks every step taken by the implementer subagent, the spec complian
 - [x] **Task 1: Project Setup & Package Configurations**
 - [x] **Task 2: Backend Shell Server & PTY Management**
 - [x] **Task 3: Frontend Terminal Layout & Panel Rendering**
-- [ ] **Task 4: Context Capture Engine & State Drawer**
+- [x] **Task 4: Context Capture Engine & State Drawer**
 - [ ] **Task 5: Session Handoff Pipeline**
 - [ ] **Task 6: Cooperative Multi-Agent Loop**
 - [ ] **Task 7: Visual Time-Travel Scrubbing**
@@ -57,6 +57,20 @@ This file tracks every step taken by the implementer subagent, the spec complian
   - Created `src/client/main.tsx` React DOM entry point.
 - **Review Stage 1 (Spec Compliance):** APPROVED. Spec Reviewer verified xterm integration, socket data flow, and React rendering.
 - **Review Stage 2 (Code Quality):** APPROVED. Code Quality Reviewer confirmed clean resource disposal (ResizeObserver, term.onData, WebSocket, Terminal instance), CSS variable theme structure, and responsive layout calculation.
+
+### Task 4: Context Capture Engine & State Drawer
+- **Implementer Subagent:** Context Engine Specialist (`6e3fe06a-5a78-4edb-8c75-577a073445ae`)
+- **Spec Reviewer:** Spec Reviewer (`5db129c8-7c28-453d-9bda-26e242ccace1`)
+- **Code Quality Reviewer:** Code Quality Reviewer (`e6e70a49-fca3-4d72-ab1d-422cb06770a5`)
+- **Implementation Steps:**
+  - Created `src/server/contextWatcher.ts` extracting directory listings, git status/diff, and terminal error buffers safely with `execSync` 3-second timeouts.
+  - Created `tests/contextWatcher.test.ts` covering workspace state extraction and error buffer functions.
+  - Created `src/client/components/ContextPins.tsx` rendering Global Context Pins in the sidebar with copy, delete, expand, and custom pin creation features.
+  - Mounted `<ContextPins />` in `App.tsx` and styled in `index.css`.
+  - Commit: `ef3845d`.
+- **Review Stage 1 (Spec Compliance):** APPROVED. Spec Reviewer verified `ContextWatcher` state extraction, sidebar integration, and React build.
+- **Review Stage 2 (Code Quality):** APPROVED. Code Quality Reviewer confirmed robust process safety (execSync timeouts, non-blocking stdio), clean event delegation, and graceful path fallbacks.
+
 
 
 
