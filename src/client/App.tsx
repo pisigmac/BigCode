@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { TerminalPane } from './components/TerminalPane.tsx';
 import { ContextPins } from './components/ContextPins.tsx';
+import { CollaborationLoop } from './components/CollaborationLoop.tsx';
 import { HandoffHud } from './components/HandoffHud.tsx';
 
 interface ActivePane {
@@ -60,6 +61,8 @@ export const App: React.FC = () => {
         </div>
 
         <ContextPins />
+
+        <CollaborationLoop />
 
         <div className="sidebar-section">
           <div className="sidebar-section-title">Workspace Info</div>

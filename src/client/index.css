@@ -664,4 +664,224 @@ html, body, #root {
   cursor: not-allowed;
 }
 
+/* Cooperative Multi-Agent Autopilot Loop Section */
+.collaboration-loop-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.loop-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.loop-toggle-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-loop-toggle {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-loop-toggle.active {
+  background: var(--accent-green);
+  color: #000;
+  border-color: var(--accent-green);
+}
+
+.loop-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.loop-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.loop-status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.loop-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.badge-autopipe {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.badge-autopipe.enabled {
+  background: rgba(63, 185, 80, 0.15);
+  color: var(--accent-green);
+  border: 1px solid rgba(63, 185, 80, 0.3);
+}
+
+.badge-autopipe.disabled {
+  background: rgba(210, 153, 34, 0.15);
+  color: var(--accent-amber);
+  border: 1px solid rgba(210, 153, 34, 0.3);
+}
+
+.btn-autopipe-toggle {
+  background: var(--bg-darker);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.btn-autopipe-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.loop-route-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--bg-darker);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.route-agent {
+  font-weight: 600;
+}
+
+.route-agent.source {
+  color: var(--accent-blue);
+}
+
+.route-agent.target {
+  color: var(--accent-purple);
+}
+
+.route-arrow {
+  color: var(--text-muted);
+}
+
+.loop-iteration-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-darker);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+
+.iteration-count-badge {
+  display: flex;
+  flex-direction: column;
+}
+
+.iteration-label {
+  font-size: 9px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.iteration-number {
+  font-size: 16px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--accent-blue);
+}
+
+.iteration-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-loop-step {
+  background: var(--accent-blue);
+  color: #000;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-loop-step:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-loop-reset {
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.btn-loop-reset:hover {
+  color: var(--text-heading);
+}
+
+.loop-pipeline-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.pipeline-format-preview {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-muted);
+  background: var(--bg-darker);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 4px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.last-piped-info {
+  font-size: 10px;
+  color: var(--accent-green);
+  text-align: right;
+}
+
+
 
