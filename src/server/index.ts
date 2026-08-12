@@ -1,6 +1,5 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { createServer } from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { PtyManager, PtySession } from './ptyManager.js';
 
@@ -79,11 +78,15 @@ wss.on('connection', (ws: WebSocket, request) => {
 
   ws.on('error', (err) => {
     console.error('WebSocket error:', err);
-    ptyManager.killSession(sessionId);
+    if (ptyManager.getSession(sessionId) === session) {
+      ptyManager.killSession(sessionId);
+    }
   });
 
   ws.on('close', () => {
-    ptyManager.killSession(sessionId);
+    if (ptyManager.getSession(sessionId) === session) {
+      ptyManager.killSession(sessionId);
+    }
   });
 });
 
