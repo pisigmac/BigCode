@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { WebSocketServer, WebSocket } from 'ws';
 import { PtyManager, PtySession } from './ptyManager.js';
+import { Database } from './database.js';
 
 export function formatHandoffPayload(cwd?: string, gitDiff?: string, lastError?: string): string {
   const safeCwd = typeof cwd === 'string' ? cwd : '';
@@ -10,8 +11,9 @@ export function formatHandoffPayload(cwd?: string, gitDiff?: string, lastError?:
   return `\n[Handoff Context]:\nActive CWD: ${safeCwd}\nUncommitted changes: ${safeGitDiff}\nErrors captured: ${safeLastError}\n\n`;
 }
 
-export function createApp(ptyManager: PtyManager) {
+export function createApp(ptyManager: PtyManager, db?: Database) {
   const app = new Hono();
+  const database = db || new Database();
 
   app.get('/health', (c) => c.json({ status: 'ok' }));
 
@@ -36,11 +38,39 @@ export function createApp(ptyManager: PtyManager) {
     }
   });
 
+  app.get('/api/timeline', async (c) => {
+    try {
+      const events = await database.getEvents();
+      return c.json({ success: true, events });
+    } catch (err: any) {
+      return c.json({ success: false, error: err?.message || 'Failed to fetch timeline events' }, 500);
+    }
+  });
+
+  app.post('/api/timeline/log', async (c) => {
+    try {
+      const body = await c.req.json();
+      const eventType = body?.eventType || body?.event_type || body?.type;
+      const details = body?.details;
+
+      if (!eventType || typeof eventType !== 'string') {
+        return c.json({ success: false, error: 'eventType is required' }, 400);
+      }
+
+      const detailsStr = typeof details === 'string' ? details : JSON.stringify(details ?? '');
+      const event = await database.logEvent(eventType, detailsStr);
+      return c.json({ success: true, event });
+    } catch (err: any) {
+      return c.json({ success: false, error: err?.message || 'Invalid request' }, 400);
+    }
+  });
+
   return app;
 }
 
 const ptyManager = new PtyManager();
-export const app = createApp(ptyManager);
+export const database = new Database('./act.db');
+export const app = createApp(ptyManager, database);
 
 if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
   const server = serve({ fetch: app.fetch, port: 8080 }, (info) => {

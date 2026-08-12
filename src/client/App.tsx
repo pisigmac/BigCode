@@ -3,6 +3,7 @@ import { TerminalPane } from './components/TerminalPane.tsx';
 import { ContextPins } from './components/ContextPins.tsx';
 import { CollaborationLoop } from './components/CollaborationLoop.tsx';
 import { HandoffHud } from './components/HandoffHud.tsx';
+import { TimeTravelScrubber } from './components/TimeTravelScrubber.tsx';
 
 interface ActivePane {
   id: string;
@@ -92,6 +93,8 @@ export const App: React.FC = () => {
             </button>
           </div>
         </header>
+
+        <TimeTravelScrubber />
 
         <div className="terminal-split-wrapper">
           {panes.map((pane) => (
