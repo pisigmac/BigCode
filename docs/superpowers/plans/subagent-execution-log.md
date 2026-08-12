@@ -13,7 +13,7 @@ This file tracks every step taken by the implementer subagent, the spec complian
 - [x] **Task 5: Session Handoff Pipeline**
 - [x] **Task 6: Cooperative Multi-Agent Loop**
 - [x] **Task 7: Visual Time-Travel Scrubbing**
-- [ ] **Task 8: Destructive Command Interceptor**
+- [x] **Task 8: Destructive Command Interceptor**
 - [ ] **Task 9: One-Script Bootstrapper & Build Script**
 
 ---
@@ -108,6 +108,20 @@ This file tracks every step taken by the implementer subagent, the spec complian
   - Commit: `Task 7` completion.
 - **Review Stage 1 (Spec Compliance):** APPROVED. Spec Reviewer verified SQLite backend, REST endpoints, and timeline scrubber UI.
 - **Review Stage 2 (Code Quality):** APPROVED. Code Quality Reviewer verified asynchronous Promise wrapping in SQLite, connection teardown, parameterized SQL queries, and robust unit test coverage.
+
+### Task 8: Destructive Command Interceptor
+- **Implementer Subagent:** Security Interceptor Specialist (`06ae9033-8b8c-4d0d-9d72-385a2584134f`)
+- **Spec Reviewer:** Spec Reviewer (`8f67fbcb-c635-4375-b7df-296a95f16887`)
+- **Code Quality Reviewer:** Code Quality Reviewer (`de41d403-037b-4ecf-b409-d12f9dae078f`)
+- **Implementation Steps:**
+  - Created `src/server/commandInterceptor.ts` matching dangerous command patterns (`rm -rf`, `drop database`, `npm install`, `sudo`, `git clean -fd`, `chmod -R`).
+  - Updated `src/server/index.ts` adding server-side `pendingCommand` state per WebSocket, sending `{ type: 'intercept' }`, and executing stored pending commands upon `{ type: 'authorize' }` or resetting upon `{ type: 'deny' }`.
+  - Created `src/client/components/InterceptorModal.tsx` rendering warning modal with ARIA accessibility and `Escape` shortcut to deny.
+  - Updated `src/client/components/TerminalPane.tsx` handling `intercept` messages and WebSocket `authorize`/`deny` frame emissions.
+  - Created `tests/interceptor.test.ts` unit and WebSocket integration tests.
+- **Review Stage 1 (Spec Compliance):** APPROVED. Spec Reviewer verified pattern matching, WebSocket interception, modal warning dialog, and unit test pass.
+- **Review Stage 2 (Code Quality):** APPROVED. Code Quality Reviewer confirmed server-side pending command state security, client-server deny frame synchronization, accidental execution protection, and 100% test coverage.
+
 
 
 
