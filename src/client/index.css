@@ -216,7 +216,7 @@ html, body, #root {
   flex: 1;
   display: flex;
   width: 100%;
-  height: calc(100vh - 48px);
+  min-height: 0;
   overflow: hidden;
   gap: 2px;
   background: var(--border-color);
@@ -574,4 +574,94 @@ html, body, #root {
   font-size: 11px;
   cursor: pointer;
 }
+
+/* Session Handoff HUD Bar */
+.act-handoff-hud {
+  height: 50px;
+  min-height: 50px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  user-select: none;
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.hud-pipeline-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-label {
+  color: var(--text-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+}
+
+.hud-node {
+  background: var(--bg-darker);
+  border: 1px solid var(--border-color);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.hud-node.source {
+  color: var(--accent-blue);
+}
+
+.hud-node.target {
+  color: var(--accent-purple);
+}
+
+.hud-arrow {
+  color: var(--text-muted);
+  font-weight: bold;
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hud-status-msg {
+  font-size: 12px;
+  color: var(--accent-green);
+  font-family: var(--font-mono);
+}
+
+.btn-handoff-trigger {
+  background: var(--accent-amber);
+  border: none;
+  color: #0f1419;
+  padding: 6px 14px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.btn-handoff-trigger:hover:not(:disabled) {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.btn-handoff-trigger:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-handoff-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 

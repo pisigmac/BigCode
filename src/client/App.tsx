@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { TerminalPane } from './components/TerminalPane.tsx';
 import { ContextPins } from './components/ContextPins.tsx';
+import { HandoffHud } from './components/HandoffHud.tsx';
 
 interface ActivePane {
   id: string;
@@ -14,6 +15,23 @@ export const App: React.FC = () => {
     { id: 'pane-1', sessionId: 'pane-1', agent: 'agy', title: 'AGY Assistant' },
     { id: 'pane-2', sessionId: 'pane-2', agent: 'claude', title: 'Claude Code' },
   ]);
+
+  const triggerHandoff = async () => {
+    const res = await fetch('/api/handoff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetId: 'pane-2',
+        cwd: '/workspace/bigcode',
+        gitDiff: 'uncommitted modifications in auth.ts',
+        lastError: 'auth.ts:42 signature validation failure',
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Handoff request failed');
+    }
+  };
 
   return (
     <div className="act-app">
@@ -82,6 +100,8 @@ export const App: React.FC = () => {
             />
           ))}
         </div>
+
+        <HandoffHud onTriggerHandoff={triggerHandoff} />
       </main>
     </div>
   );
