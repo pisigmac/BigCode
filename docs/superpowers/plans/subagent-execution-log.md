@@ -14,7 +14,7 @@ This file tracks every step taken by the implementer subagent, the spec complian
 - [x] **Task 6: Cooperative Multi-Agent Loop**
 - [x] **Task 7: Visual Time-Travel Scrubbing**
 - [x] **Task 8: Destructive Command Interceptor**
-- [ ] **Task 9: One-Script Bootstrapper & Build Script**
+- [x] **Task 9: One-Script Bootstrapper & Build Script**
 
 ---
 
@@ -121,6 +121,18 @@ This file tracks every step taken by the implementer subagent, the spec complian
   - Created `tests/interceptor.test.ts` unit and WebSocket integration tests.
 - **Review Stage 1 (Spec Compliance):** APPROVED. Spec Reviewer verified pattern matching, WebSocket interception, modal warning dialog, and unit test pass.
 - **Review Stage 2 (Code Quality):** APPROVED. Code Quality Reviewer confirmed server-side pending command state security, client-server deny frame synchronization, accidental execution protection, and 100% test coverage.
+
+### Task 9: One-Script Bootstrapper & Build Script
+- **Implementer Subagent:** Release Specialist (`1f02935b-2056-4704-b6ca-8e1449205654`)
+- **Spec Reviewer:** Spec Reviewer (`051d8a93-29f4-49fa-a24a-62dee491d770`)
+- **Code Quality Reviewer:** Code Quality Reviewer (`3d63f97d-e185-4131-b72f-b10e0685e4e4`)
+- **Implementation Steps:**
+  - Created executable `scripts/build.sh` running `npm run build:client` and `npm run build:server`.
+  - Created executable single-script bootstrapper `install.sh` validating `node`/`npm`, running `npm install`, compiling via `./scripts/build.sh`, and launching ACT (`npm start`).
+  - Updated `package.json` with `"build": "./scripts/build.sh"` and `"start": "node dist/server/index.js"`.
+  - Created `tests/build.test.ts` testing executable bit permissions and verifying creation of `dist/client/index.html` and `dist/server/index.js`.
+- **Review Stage 1 (Spec Compliance):** APPROVED. Spec Reviewer verified executable permissions, prerequisite checks, package scripts, and production build outputs.
+- **Review Stage 2 (Code Quality):** APPROVED. Code Quality Reviewer confirmed `set -e` shell safety, clear stderr error reporting on missing prerequisites, and robust unit test coverage.
 
 
 
