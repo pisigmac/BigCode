@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { createServer } from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { PtyManager } from './ptyManager.js';
+import { PtyManager, PtySession } from './ptyManager.js';
 
 const app = new Hono();
 const ptyManager = new PtyManager();
@@ -31,7 +31,22 @@ wss.on('connection', (ws: WebSocket, request) => {
   const agent = url.searchParams.get('agent') || 'bash';
   const cwd = url.searchParams.get('cwd') || process.cwd();
 
-  const session = ptyManager.createSession(sessionId, agent, cwd);
+  let session: PtySession;
+  try {
+    session = ptyManager.createSession(sessionId, agent, cwd, (exitInfo) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'exit', exitCode: exitInfo.exitCode, signal: exitInfo.signal }));
+        ws.close();
+      }
+    });
+  } catch (err: any) {
+    console.error('Failed to create PTY session:', err);
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'error', message: err?.message || 'Failed to create PTY session' }));
+    }
+    ws.close();
+    return;
+  }
 
   session.shell.onData((data) => {
     if (ws.readyState === WebSocket.OPEN) {
@@ -39,17 +54,32 @@ wss.on('connection', (ws: WebSocket, request) => {
     }
   });
 
-  ws.on('message', (message: string) => {
+  ws.on('message', (message: WebSocket.RawData) => {
     try {
-      const parsed = JSON.parse(message);
-      if (parsed.type === 'input') {
-        session.shell.write(parsed.data);
-      } else if (parsed.type === 'resize') {
-        ptyManager.resize(sessionId, parsed.cols, parsed.rows);
+      const messageStr = typeof message === 'string' ? message : message.toString();
+      const parsed = JSON.parse(messageStr);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.type === 'input' && typeof parsed.data === 'string') {
+          session.shell.write(parsed.data);
+        } else if (parsed.type === 'resize') {
+          if (
+            typeof parsed.cols === 'number' &&
+            parsed.cols > 0 &&
+            typeof parsed.rows === 'number' &&
+            parsed.rows > 0
+          ) {
+            ptyManager.resize(sessionId, parsed.cols, parsed.rows);
+          }
+        }
       }
     } catch (e) {
       console.error('Invalid WS frame:', e);
     }
+  });
+
+  ws.on('error', (err) => {
+    console.error('WebSocket error:', err);
+    ptyManager.killSession(sessionId);
   });
 
   ws.on('close', () => {
