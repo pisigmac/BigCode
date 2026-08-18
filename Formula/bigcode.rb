@@ -1,7 +1,7 @@
 class Bigcode < Formula
   desc "Split-pane cockpit for AI CLIs (tmux for Claude/Codex)"
   homepage "https://bigcode.plexapps.com"
-  url "https://github.com/plexapps/bigcode/archive/refs/heads/main.tar.gz"
+  url "https://github.com/pisigmac/BigCode/archive/refs/heads/main.tar.gz"
   version "1.0.0-preview"
   license "MIT"
 

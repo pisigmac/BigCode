@@ -8,6 +8,8 @@
 
 ![BigCode Logo](logo.png)
 
+![BigCode Interface](Big_Code.png)
+
 ---
 
 ## 🔥 Complete Feature Overview (All 22 Pillars)
@@ -76,8 +78,8 @@ Read our comprehensive **[Universal Installation Guide](docs/installation.md)**:
 
 ```bash
 # Clone repository
-git clone https://github.com/plexapps/bigcode.git
-cd bigcode
+git clone https://github.com/pisigmac/BigCode.git
+cd BigCode
 
 # Install dependencies
 npm install

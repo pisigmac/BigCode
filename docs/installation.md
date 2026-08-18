@@ -58,7 +58,7 @@ Download pre-packaged, single-file desktop software installers from the official
 #### Option 1: Standalone AppImage (Universal Linux)
 ```bash
 # 1. Download AppImage
-wget https://github.com/plexapps/bigcode/releases/download/v1.0.0/BigCode-1.0.0.AppImage
+wget https://github.com/pisigmac/BigCode/releases/download/v1.0.0/BigCode-1.0.0.AppImage
 
 # 2. Make executable
 chmod +x BigCode-1.0.0.AppImage
@@ -70,7 +70,7 @@ chmod +x BigCode-1.0.0.AppImage
 #### Option 2: Debian / Ubuntu Package (`.deb`)
 ```bash
 # 1. Download .deb package
-wget https://github.com/plexapps/bigcode/releases/download/v1.0.0/bigcode_1.0.0_amd64.deb
+wget https://github.com/pisigmac/BigCode/releases/download/v1.0.0/bigcode_1.0.0_amd64.deb
 
 # 2. Install via dpkg
 sudo dpkg -i bigcode_1.0.0_amd64.deb
@@ -89,7 +89,7 @@ bigcode
 For headless servers, remote SSH VPS nodes, or automated dev containers, install BigCode using our one-line installer script:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/plexapps/bigcode/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/pisigmac/BigCode/main/install.sh | bash
 ```
 
 The script automatically detects your operating system, builds backend native bindings (`node-pty`, `sqlite3`), generates security tokens, and starts the daemon service on port `8080`.
@@ -102,8 +102,8 @@ If you wish to build BigCode from source or contribute to development:
 
 ### Step 1: Clone Repository
 ```bash
-git clone https://github.com/plexapps/bigcode.git
-cd bigcode
+git clone https://github.com/pisigmac/BigCode.git
+cd BigCode
 ```
 
 ### Step 2: Install Node.js Dependencies

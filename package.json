@@ -2,7 +2,7 @@
   "name": "act",
   "version": "1.0.0",
   "author": "PlexApps <info@plexapps.com>",
-  "homepage": "https://github.com/plexapps/bigcode",
+  "homepage": "https://bigcode.plexapps.com",
   "description": "BigCode - Multi-Agent AI Terminal Cockpit",
   "main": "desktop/main.js",
   "type": "module",
