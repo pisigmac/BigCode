@@ -1,6 +1,6 @@
 # 🧪 BigCode — Rigorous Quality Assurance & Testing Protocol (`testing.md`)
 
-This document outlines the complete, step-by-step testing protocol required to verify **BigCode** (the AI-Powered SuperPuTTY Multi-Agent Cockpit) for production release. Follow these systematic phases to test backend services, React UI components, safety interceptors, security compliance, and standalone desktop software installers across **Windows**, **macOS**, and **Linux**.
+This document outlines the complete, step-by-step testing protocol required to verify **BigCode** (the Split-Pane Multi-Agent Cockpit) for production release. Follow these systematic phases to test backend services, React UI components, safety interceptors, security compliance, and standalone desktop software installers across **Windows**, **macOS**, and **Linux**.
 
 ---
 

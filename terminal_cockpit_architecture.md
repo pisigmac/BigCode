@@ -1,12 +1,12 @@
-# BigCode — The AI-Powered SuperPuTTY Desktop Multi-Session Cockpit
+# BigCode — The Split-Pane Desktop Multi-Session Cockpit
 
 ---
 
 ## 🎯 Executive Product Vision & Distribution Model
 
-**BigCode** is an installable desktop software application that evolves the classic **SuperPuTTY** multi-session terminal paradigm into the AI era.
+**BigCode** is an installable desktop software application that evolves the classic split-pane multi-session terminal paradigm into the AI era.
 
-SuperPuTTY gave system administrators and developers tabbed terminal windows, hierarchical host session trees, and multi-session command broadcasting. **BigCode merges these exact SuperPuTTY session workflows with cutting-edge AI Capabilities**: specialized AI agents (`antigravity`, `claude`, `grok`, `kimi`), SDLC role personas, automated cross-session failure handoffs, and real-time safety guardrails.
+Traditional terminal software gave system administrators and developers tabbed terminal windows, hierarchical host session trees, and multi-session command broadcasting. **BigCode merges these exact multi-session workflows with cutting-edge AI Capabilities**: specialized AI agents (`antigravity`, `claude`, `grok`, `kimi`), SDLC role personas, automated cross-session failure handoffs, and real-time safety guardrails.
 
 ### Downloadable Software Distribution Model
 
@@ -19,7 +19,7 @@ Double-clicking the installed application launches a 1-click desktop cockpit wit
 
 ---
 
-## 📐 SuperPuTTY Desktop Workspace Anatomy
+## 📐 Desktop Workspace Anatomy
 
 ```
 +---------------------------------------------------------------------------------------------------+
@@ -77,7 +77,7 @@ Double-clicking the installed application launches a 1-click desktop cockpit wit
                                                     ▼
                         ┌────────────────────────────────────────────────────────┐
                         │            CHROMIUM RENDERER WINDOW (UI)               │
-                        │  • SuperPuTTY Hierarchical Session Tree Sidebar        │
+                        │  • Hierarchical Session Tree Sidebar                   │
                         │  • Tabbed & Tiled Docking Workspace                    │
                         │  • Multi-Session Command Broadcast Bar                 │
                         │  • AI Agent & SDLC Persona Tab Selectors               │
@@ -149,7 +149,7 @@ The PTY Spawner Engine multiplexes terminal streams across 4 target connection a
 
 ## 🪟 3. Tabbed & Tiled Docking Workspace Engine
 
-The UI workspace provides complete docking flexibility modeled after SuperPuTTY:
+The UI workspace provides complete docking flexibility:
 
 - **Drag-and-Drop Tabs**: Organize session tabs into tabbed groups per project or environment.
 - **Responsive Split Panes**: Split any terminal tab horizontally or vertically into side-by-side flex grids.
@@ -172,7 +172,7 @@ The top **Broadcast Command Bar** allows developers to type a command once and e
 
 ## 🔄 5. Cross-Session AI Autopilot & Context Handoff Protocol
 
-BigCode fuses SuperPuTTY multi-session terminal management with autonomous AI context handoffs:
+BigCode fuses multi-session terminal management with autonomous AI context handoffs:
 
 ```
 [ Session Tab 1: Local Antigravity Coder ] ➔ Local Code Modification
@@ -209,7 +209,7 @@ Traditional terminal multiplexers allow accidental destructive commands across r
 1. Implement `src/server/sessionVault.ts` managing `sessions/*/session.json` profile trees.
 2. Build auto-discovery parsers for `~/.ssh/config`, `~/.kube/config`, Docker sockets, and `$PATH` AI binaries (`agy`, `grok`, `claude`, `kimi`).
 
-### Phase 3: SuperPuTTY UI & Quick Connect Bar
+### Phase 3: Terminal Cockpit UI & Quick Connect Bar
 1. Build **Session Tree Sidebar** with folder expansion, quick search filtering, and 1-click connect actions.
 2. Build **Quick Connect Bar** (`ssh://`, `docker://`, `k8s://`).
 3. Build **Multi-Session Broadcast Bar** with group targeting.
@@ -219,5 +219,5 @@ Traditional terminal multiplexers allow accidental destructive commands across r
 2. Extend `ptyManager.ts` with SSH (`ssh -t`), Docker (`docker exec`), and Kubernetes (`kubectl exec`) spawner adapters.
 
 ### Phase 5: AI Autopilot & Production Shield Integration
-1. Connect `POST /api/handoff` to pipe error logs across open SuperPuTTY session tabs.
+1. Connect `POST /api/handoff` to pipe error logs across open session tabs.
 2. Enforce `CommandInterceptor` environment policies (`LOCAL`, `STAGING`, `PROD`).

@@ -55,9 +55,9 @@ This document provides a unified technical gap analysis across the **ACT Platfor
    Capability / Pillar            │ prompt.txt Specification (Nex… │ ../bigcode Implementation Sta… │ Analysis & Gaps in ../bigcode
   ────────────────────────────────┼────────────────────────────────┼────────────────────────────────┼────────────────────────────────
    1. Application Medium & Form   │ Agent-Native TUI (Rust/Go via  │ Web/Desktop GUI (React + Vite  │ bigcode is an Electron/Web GUI
-   Factor                         │ Ratatui or Bubbletea) running  │ + Electron + Express +         │ cockpit (SuperPuTTY clone). It
-                                  │ directly inside terminal       │ Xterm.js)                      │ does not provide a terminal-
-                                  │ emulators                      │                                │ native TUI.
+   Factor                         │ Ratatui or Bubbletea) running  │ + Electron + Express +         │ (multi-session terminal
+                                  │ directly inside terminal       │ Xterm.js)                      │ layout). It does not provide a
+                                  │ emulators                      │                                │ terminal-native TUI.
    2. Dual Execution & PTY        │ Raw POSIX subshell pass-       │ Basic node-pty spawn +         │ bigcode lacks automatic stderr
    Passthrough                    │ through, heuristic NL vs. CLI  │ xterm.js stream. Keyword       │ traceback interception with
                                   │ routing, @agent dispatch       │ interceptor for destructive    │ inline "Apply & Rerun"

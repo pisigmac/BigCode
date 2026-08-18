@@ -1,10 +1,10 @@
-# 🚀 BigCode — The AI-Powered SuperPuTTY Multi-Agent Terminal Cockpit
+# 🚀 BigCode — The Split-Pane Multi-Agent Terminal Cockpit
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen.svg)](npm%20test)
 [![Desktop Software](https://img.shields.io/badge/Desktop-macOS%20%7C%20Windows%20%7C%20Linux-orange.svg)](docs/installation.md)
 
-**BigCode** is a state-of-the-art, multi-agent AI terminal cockpit designed for software engineers, DevOps architects, and team leads. Inspired by SuperPuTTY and modern AI IDEs, BigCode orchestrates concurrent CLI AI agents (`Google Antigravity`, `Anthropic Claude Code`, `xAI Grok Code`, `Kimi Code`, `OpenAI Codex`, `Google Gemini`) across split terminal grids with real-time safety command interception, automated session handoffs, interactive git diff inspection, and executive ROI productivity analytics.
+**BigCode** is a state-of-the-art, multi-agent AI terminal cockpit designed for software engineers, DevOps architects, and team leads. Inspired by classic split-pane session layouts and modern AI IDEs, BigCode orchestrates concurrent CLI AI agents (`Google Antigravity`, `Anthropic Claude Code`, `xAI Grok Code`, `Kimi Code`, `OpenAI Codex`, `Google Gemini`) across split terminal grids with real-time safety command interception, automated session handoffs, interactive git diff inspection, and executive ROI productivity analytics.
 
 ![BigCode Logo](logo.png)
 
@@ -14,7 +14,7 @@
 
 ## 🔥 Complete Feature Overview (All 22 Pillars)
 
-### 🎛️ 1. Multi-Agent SuperPuTTY Terminal Grid
+### 🎛️ 1. Multi-Agent Dockable Terminal Grid
 - **Multi-CLI Agent Support:** Run `Google Antigravity AI` (`agy`), `Anthropic Claude Code` (`claude`), `xAI Grok Code` (`grok`), `Kimi Code` (`kimi`), `OpenAI Codex` (`codex`), `Google Gemini` (`gemini`), or native shell (`bash`/`zsh`/`powershell`) side-by-side in custom split arrangements.
 - **1-Click Fullscreen Zoom & Fit (`USER-01`):** Expand any terminal split pane to 100% fullscreen width/height with one click on the `🔍` button. Automatically recalculates PTY `cols` and `rows` dimensions.
 - **Terminal Header Quick-Actions Toolbar (`ENH-02`):**
@@ -112,10 +112,10 @@ Audit log: **Logs** in the top bar, or `GET /api/logs` / `~/.bigcode/.act-audit.
 - 📖 **[Installation Guide](docs/installation.md)** — Step-by-step setup for Windows, macOS, and Linux.
 - 🧪 **[Quality Assurance & Testing Protocol](testing.md)** — Step-by-step test execution guide across unit, UI, security, and desktop installers.
 - ⚡ **[Features Matrix](features.md)** — Exhaustive feature pillar documentation.
-- 🏗️ **[Master SuperPuTTY AI Architecture](superputty_ai_architecture.md)** — Architectural design blueprint.
+- 🏗️ **[Master Terminal Cockpit Architecture](terminal_cockpit_architecture.md)** — Architectural design blueprint.
 - 🛠️ **[Desktop Software Module](desktop/README.md)** — Developer guide for Electron packaging.
-- 📋 **[Multi-Perspective Audit Review](gaps_review.md)** — Grounded End-User, Business, and Competitor analysis.
+- 📋 **[Multi-Perspective Audit Review](.run/gaps_review.md)** — Grounded End-User, Business, and Competitor analysis.
 
 ---
 
-*BigCode — The AI-Powered SuperPuTTY Multi-Agent Terminal Cockpit.*
+*BigCode — The Split-Pane Multi-Agent Terminal Cockpit.*
