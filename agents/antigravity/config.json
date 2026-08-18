@@ -1,0 +1,11 @@
+{
+  "id": "antigravity",
+  "displayName": "Antigravity Terminal",
+  "command": "bash",
+  "args": ["-c", "agy"],
+  "fallbackCommand": "bash",
+  "badgeColor": "#58a6ff",
+  "icon": "⚡",
+  "description": "Google Antigravity autonomous code generation agent CLI",
+  "enabled": true
+}

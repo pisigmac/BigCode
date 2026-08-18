@@ -8,19 +8,25 @@ export interface TimelineEvent {
   timestamp: string;
 }
 
+const getAuthToken = (): string =>
+  (window as any).__ACT_TOKEN__ || new URLSearchParams(window.location.search).get('token') || '';
+
 export const TimeTravelScrubber: React.FC = () => {
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [scrubIndex, setScrubIndex] = useState<number>(0);
 
   const fetchTimeline = async () => {
     try {
-      const res = await fetch('/api/timeline');
+      const token = getAuthToken();
+      const res = await fetch('/api/timeline', {
+        headers: token ? { 'X-ACT-Token': token } : {},
+      });
       if (res.ok) {
         const data = await res.json();
         const list = Array.isArray(data) ? data : data.events || [];
         setEvents(list);
         if (list.length > 0) {
-          setScrubIndex(list.length - 1);
+          setScrubIndex((prev) => (prev === 0 && list.length > 1 ? list.length - 1 : Math.min(prev, list.length - 1)));
         }
       }
     } catch (e) {
@@ -30,6 +36,8 @@ export const TimeTravelScrubber: React.FC = () => {
 
   useEffect(() => {
     fetchTimeline();
+    const interval = setInterval(fetchTimeline, 3000);
+    return () => clearInterval(interval);
   }, []);
 
   const currentEvent = events.length > 0 ? events[Math.min(scrubIndex, events.length - 1)] : null;
@@ -40,13 +48,13 @@ export const TimeTravelScrubber: React.FC = () => {
       className="time-travel-scrubber"
       style={{
         background: '#151a24',
-        height: '42px',
+        height: '46px',
         display: 'flex',
         alignItems: 'center',
         borderBottom: '1px solid #242936',
         padding: '0 16px',
         gap: '12px',
-        fontSize: '12px',
+        fontSize: '13px',
         color: '#abb2bf',
         userSelect: 'none',
       }}
@@ -56,9 +64,9 @@ export const TimeTravelScrubber: React.FC = () => {
           style={{
             background: 'rgba(97, 175, 239, 0.15)',
             color: '#61afef',
-            padding: '2px 8px',
+            padding: '4px 10px',
             borderRadius: '4px',
-            fontSize: '11px',
+            fontSize: '12px',
             fontWeight: 600,
             letterSpacing: '0.5px',
           }}
@@ -82,19 +90,19 @@ export const TimeTravelScrubber: React.FC = () => {
       />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', whiteSpace: 'nowrap' }}>
-        <span style={{ fontSize: '11px', color: '#5c6773' }}>
+        <span style={{ fontSize: '12px', color: '#8b949e' }}>
           Position: <strong style={{ color: '#abb2bf' }}>{events.length > 0 ? scrubIndex + 1 : 0}</strong> / {events.length}
         </span>
 
-        <span style={{ fontSize: '11px', background: '#0d1017', padding: '3px 8px', borderRadius: '4px', border: '1px solid #242936' }}>
+        <span style={{ fontSize: '12px', background: '#0d1017', padding: '4px 10px', borderRadius: '4px', border: '1px solid #242936' }}>
           Events recorded: <strong style={{ color: '#98c379' }}>{events.length}</strong>
         </span>
 
         {currentEvent && (
           <span
             style={{
-              fontSize: '11px',
-              maxWidth: '260px',
+              fontSize: '12px',
+              maxWidth: '300px',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               color: '#d19a66',

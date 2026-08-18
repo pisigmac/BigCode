@@ -1,0 +1,41 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.plexapps.bigcode",
+  "productName": "BigCode",
+  "copyright": "Copyright © 2026 PlexApps",
+  "electronVersion": "28.3.3",
+  "directories": {
+    "output": "dist/installers",
+    "buildResources": "build"
+  },
+  "asar": true,
+  "asarUnpack": [
+    "**/*.node",
+    "**/node-pty/**",
+    "**/sqlite3/**"
+  ],
+  "files": [
+    "dist/client/**/*",
+    "dist/server/**/*",
+    "desktop/main.js",
+    "desktop/preload.js",
+    "logo.png",
+    "agents/**/*",
+    "personas/**/*",
+    "package.json"
+  ],
+  "mac": {
+    "category": "public.app-category.developer-tools",
+    "target": ["dmg", "zip"],
+    "icon": "logo.png"
+  },
+  "linux": {
+    "category": "Development",
+    "target": ["AppImage", "deb"],
+    "icon": "logo.png"
+  },
+  "win": {
+    "target": ["nsis", "portable"],
+    "icon": "logo.png"
+  }
+}

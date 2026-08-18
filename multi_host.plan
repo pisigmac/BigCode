@@ -1,0 +1,133 @@
+ BigCode — Multi-Terminal & Multi-Host AI Cockpit Architecture Plan                                                                
+  ──────                                                                                                                             
+  ## 🎯 Executive Overview & Goals                                                                                                   
+                                                                                                                                     
+  Transform BigCode from a local multi-agent split terminal into an Enterprise Multi-Host AI Cockpit.                                
+                                                                                                                                     
+  Developers will be able to connect any split terminal pane to Local Shells, SSH Remote Servers, Docker Containers, or Kubernetes   
+  Pods—all while maintaining real-time AI Agent assistance (antigravity, claude, grok, kimi), cross-host autopilot context handoffs, 
+  and remote safety guardrails.                                                                                                      
+  ──────                                                                                                                             
+  ## 📐 Architectural Blueprint                                                                                                      
+                                                                                                                                     
+                                        BIGCODE MULTI-HOST COCKPIT                                                                   
+                                                   │                                                                                 
+                   ┌───────────────────────────────┼───────────────────────────────┐                                                 
+                   ▼                               ▼                               ▼                                                 
+          ┌─────────────────┐             ┌─────────────────┐             ┌─────────────────┐                                        
+          │  LOCAL SHELL /  │             │   REMOTE SSH    │             │ DOCKER / KUBECTL│                                        
+          │  LOCAL AI CLI   │             │  HOST ADAPTER   │             │   CONTAINERS    │                                        
+          └────────┬────────┘             └────────┬────────┘             └────────┬────────┘                                        
+                   │                               │                               │                                                 
+                   │ pty.spawn(cmd)                │ ssh -t user@host              │ docker/kubectl exec                             
+                   ▼                               ▼                               ▼                                                 
+          ┌─────────────────────────────────────────────────────────────────────────────────┐                                        
+          │                                PTY MANAGER ENGINE                               │                                        
+          │  • 500-Line Scrollback Ring Buffer      • 60 FPS WebSocket Output Throttler    │                                         
+          │  • Real-Time Failure Stream Scanner     • Session Detachment & Reattachment     │                                        
+          └────────────────────────────────────────┬────────────────────────────────────────┘                                        
+                                                   │                                                                                 
+                                                   ▼                                                                                 
+          ┌─────────────────────────────────────────────────────────────────────────────────┐                                        
+          │                      CROSS-HOST AI AUTOPILOT & HANDOFF BUS                      │                                        
+          │  Pipes Remote Error Logs (SSH/K8s) + Local Diffs ➔ Local Reviewer AI Agent    │                                          
+          └────────────────────────────────────────┬────────────────────────────────────────┘                                        
+                                                   │                                                                                 
+                                                   ▼                                                                                 
+          ┌─────────────────────────────────────────────────────────────────────────────────┐                                        
+          │                   ENTERPRISE SAFETY INTERCEPTOR & POLICY SHIELD                 │                                        
+          │  Strict Guardrails on PROD Hosts: Blocks rm -rf, kubectl delete, drop database │                                         
+          └─────────────────────────────────────────────────────────────────────────────────┘                                        
+  ──────                                                                                                                             
+  ## 📋 Phased Implementation Plan                                                                                                   
+                                                                                                                                     
+  ### Phase 1: Host Directory Registry (hosts/ & hostRegistry.ts)                                                                    
+                                                                                                                                     
+  • Directory Structure: Create a dedicated hosts/ directory registry alongside agents/ and personas/:                               
+    hosts/                                                                                                                           
+    ├── local/                                                                                                                       
+    │   └── host.json            <-- Local host definition                                                                           
+    ├── staging_ssh/                                                                                                                 
+    │   └── host.json            <-- Remote SSH target (e.g. staging-api.internal)                                                   
+    ├── redis_docker/                                                                                                                
+    │   └── host.json            <-- Local or remote Docker container target                                                         
+    └── prod_k8s/                                                                                                                    
+        └── host.json            <-- Kubernetes cluster pod target                                                                   
+                                                                                                                                     
+  • Configuration Format (host.json):                                                                                                
+    {                                                                                                                                
+      "id": "staging_ssh",                                                                                                           
+      "displayName": "Staging API Server",                                                                                           
+      "type": "ssh",                                                                                                                 
+      "host": "staging.domain.com",                                                                                                  
+      "user": "ubuntu",                                                                                                              
+      "port": 22,                                                                                                                    
+      "keyPath": "~/.ssh/id_rsa",                                                                                                    
+      "environment": "STAGING",                                                                                                      
+      "badgeColor": "#f59e0b",                                                                                                       
+      "icon": "🌐",                                                                                                                  
+      "enabled": true                                                                                                                
+    }                                                                                                                                
+                                                                                                                                     
+  • Server Module (src/server/hostRegistry.ts): Loads host configurations dynamically and exposes GET /api/hosts.                    
+  ──────                                                                                                                             
+  ### Phase 2: Multi-Host PTY Spawner Engine (src/server/ptyManager.ts)                                                              
+                                                                                                                                     
+  Extend PtyManager to inspect target hostId when creating a session:                                                                
+                                                                                                                                     
+  • Type local: Spawns process locally (pty.spawn(command, args, { cwd, env })).                                                     
+  • Type ssh: Spawns SSH PTY connection (pty.spawn("ssh", ["-t", "-o", "StrictHostKeyChecking=no", user@{host}], { cwd })).          
+  • Type docker: Spawns Docker exec PTY (pty.spawn("docker", ["exec", "-it", containerName, "/bin/bash"], { cwd })).                 
+  • Type k8s: Spawns Kubernetes exec PTY (pty.spawn("kubectl", ["exec", "-it", podName, "-n", namespace, "--", "/bin/sh"], { cwd })).
+  • Health Verification: Performs connection sanity checks and provides clear terminal connection status messages.                   
+  ──────                                                                                                                             
+  ### Phase 3: Visual Multi-Host Cockpit UI (TerminalPane.tsx, App.tsx)                                                              
+                                                                                                                                     
+  • Host Target Selector: Add host target dropdown selector next to the agent dropdown in the terminal header:                       
+      • 🔵 [LOCAL HOST]                                                                                                              
+      • 🟡 [SSH: staging-api]                                                                                                        
+      • 🔴 [PROD SSH: prod-db-01] (Triggers High-Security Visual Glow)                                                               
+      • 🟣 [DOCKER: redis-cache]                                                                                                     
+      • 🟢 [K8S: api-pod-01]                                                                                                         
+  • Connection Status Badge: Display connection state (🟢 Connected | 🟡 Connecting | 🔴 Offline).                                   
+  ──────                                                                                                                             
+  ### Phase 4: Cross-Host AI Autopilot & Context Handoff Protocol                                                                    
+                                                                                                                                     
+  • Multi-Host Context Collection:                                                                                                   
+      • POST /api/handoff extended to accept sourceHostId and targetHostId.                                                          
+      • Captures terminal scrollback from remote hosts (e.g., K8s pod crash log) and pipes it directly into the local AI reviewer    
+      session (claude or antigravity).                                                                                               
+  • Cross-Host Root-Cause Analysis: Local AI agents evaluate remote server logs alongside local workspace code diffs to suggest      
+  targeted fixes.                                                                                                                    
+  ──────                                                                                                                             
+  ### Phase 5: Remote Safety Interceptor & Environment Policies                                                                      
+                                                                                                                                     
+  • Environment-Aware Guardrails: Extend CommandInterceptor to inspect the target host’s environment (LOCAL, STAGING, PROD).         
+  • Strict Production Shield:                                                                                                        
+      • LOCAL / STAGING: Standard guardrail warnings (rm -rf, force push).                                                           
+      • PROD Hosts: Enforces High-Security Approval. Automatically intercepts any destructive or system-level command (rm, kill,     
+      systemctl stop, kubectl delete, drop database, truncate table) requiring explicit human authorization before sending input to  
+      remote PTY.                                                                                                                    
+                                                                                                                                     
+  ──────                                                                                                                             
+  ### Phase 6: Multi-Host Command Broadcast & Action Bar                                                                             
+                                                                                                                                     
+  • Parallel Host Execution: Add a Multi-Host Broadcast Action Bar allowing developers to type a command (e.g. df -h, docker ps,     
+  uptime) and broadcast it to all open host split panes simultaneously.                                                              
+  • Side-by-Side Health Check: Compare performance metrics across staging, production, and container hosts side-by-side.
+  ──────
+  ## 🧪 Verification & Quality Strategy
+  
+  1. Unit Tests:
+      • Test HostRegistry loading and parsing of hosts/*/host.json.
+      • Test CommandInterceptor environment rules (LOCAL vs PROD).
+      • Test PtyManager multi-host command string generation.
+  2. Integration Tests:
+      • Verify GET /api/hosts endpoint output.
+      • Test WebSocket session detachment & reattachment with host metadata.
+  3. Build & Type Check:
+      • Run npm test across all 12 test suites.
+      • Run npm run build to verify clean TypeScript compilation and Vite bundling.
+  
+  ──────
+

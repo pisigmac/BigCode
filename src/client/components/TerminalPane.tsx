@@ -1,12 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Terminal } from 'xterm';
 import { FitAddon } from 'xterm-addon-fit';
+import { SearchAddon } from 'xterm-addon-search';
+import { InterceptorModal } from './InterceptorModal.tsx';
+import { BROADCAST_EVENT } from '../utils/bus.ts';
+import { sendTaskNotification } from '../utils/notification.ts';
+import { targetQuery, targetLabel, type SessionTarget } from '../../server/hostTarget.ts';
+
+import { TerminalPreferences } from './TerminalSettingsModal.tsx';
 
 export interface TerminalPaneProps {
   sessionId: string;
   agent: string;
   cwd?: string;
   title?: string;
+  isMaximized?: boolean;
+  preferences?: TerminalPreferences;
+  onToggleMaximize?: () => void;
+  onIntercept?: (command: string) => void;
+  onClose?: () => void;
+  onAgentChange?: (newAgent: string) => void;
+  availableAgents?: Array<{ id: string; displayName: string; available?: boolean }>;
+  target?: SessionTarget;
+  onRenameTitle?: (newTitle: string) => void;
 }
 
 export const TerminalPane: React.FC<TerminalPaneProps> = ({
@@ -14,9 +30,50 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
   agent,
   cwd,
   title,
+  isMaximized = false,
+  preferences,
+  onToggleMaximize,
+  onIntercept,
+  onClose,
+  onAgentChange,
+  availableAgents,
+  target,
+  onRenameTitle,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const termRef = useRef<Terminal | null>(null);
+  const fitAddonRef = useRef<FitAddon | null>(null);
+  const searchAddonRef = useRef<SearchAddon | null>(null);
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
+  const [interceptedCommand, setInterceptedCommand] = useState<string | null>(null);
+  const [copyToast, setCopyToast] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [fellBack, setFellBack] = useState(false);
+  const [resolvedCommand, setResolvedCommand] = useState('');
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editedTitle, setEditedTitle] = useState(title || sessionId);
+  const holdIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setEditedTitle(title || sessionId);
+  }, [title, sessionId]);
+
+  // Map theme names to xterm color themes
+  const getThemeColors = (themeName?: string) => {
+    switch (themeName) {
+      case 'dracula':
+        return { background: '#282a36', foreground: '#f8f8f2', cursor: '#50fa7b', selectionBackground: '#44475a' };
+      case 'monokai':
+        return { background: '#272822', foreground: '#f8f8f2', cursor: '#f92672', selectionBackground: '#49483e' };
+      case 'solarized':
+        return { background: '#002b36', foreground: '#839496', cursor: '#2aa198', selectionBackground: '#073642' };
+      default:
+        return { background: '#0d1117', foreground: '#c9d1d9', cursor: '#58a6ff', selectionBackground: '#1f6feb44' };
+    }
+  };
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -24,15 +81,18 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
     // Clear previous elements if any
     containerRef.current.innerHTML = '';
 
+    const themeColors = getThemeColors(preferences?.themeName);
+
     const term = new Terminal({
-      cursorBlink: true,
-      fontSize: 13,
+      cursorBlink: preferences?.cursorBlink !== undefined ? preferences.cursorBlink : true,
+      cursorStyle: preferences?.cursorStyle || 'block',
+      fontSize: preferences?.fontSize || 14,
       fontFamily: 'Consolas, "Liberation Mono", Menlo, Courier, monospace',
       theme: {
-        background: '#0d1117',
-        foreground: '#c9d1d9',
-        cursor: '#58a6ff',
-        selectionBackground: '#1f6feb44',
+        background: themeColors.background,
+        foreground: themeColors.foreground,
+        cursor: themeColors.cursor,
+        selectionBackground: themeColors.selectionBackground,
         black: '#484f58',
         red: '#ff7b72',
         green: '#3fb950',
@@ -41,117 +101,364 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
         magenta: '#bc8cff',
         cyan: '#39c5cf',
         white: '#b1bac4',
-        brightBlack: '#6e7681',
-        brightRed: '#ffa198',
-        brightGreen: '#56d364',
-        brightYellow: '#e3b341',
-        brightBlue: '#79c0ff',
-        brightMagenta: '#d2a8ff',
-        brightCyan: '#56d4dd',
-        brightWhite: '#f0f6fc',
       },
     });
 
     const fitAddon = new FitAddon();
+    const searchAddon = new SearchAddon();
     term.loadAddon(fitAddon);
+    term.loadAddon(searchAddon);
     term.open(containerRef.current);
+    fitAddon.fit();
 
-    setTimeout(() => {
-      try {
-        fitAddon.fit();
-      } catch (e) {
-        // Container might not be sized yet
-      }
-    }, 50);
+    termRef.current = term;
+    fitAddonRef.current = fitAddon;
+    searchAddonRef.current = searchAddon;
 
-    const host = window.location.hostname || 'localhost';
-    let wsUrl = `ws://${host}:8080/ws?sessionId=${encodeURIComponent(sessionId)}&agent=${encodeURIComponent(agent)}`;
-    if (cwd) {
-      wsUrl += `&cwd=${encodeURIComponent(cwd)}`;
-    }
+    let isMounted = true;
+    let reconnectTimeout: any = null;
 
-    const ws = new WebSocket(wsUrl);
+    const connectWs = () => {
+      if (!isMounted) return;
+      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${wsProtocol}//${window.location.host}/ws?sessionId=${encodeURIComponent(
+        sessionId
+      )}&session=${encodeURIComponent(sessionId)}&agent=${encodeURIComponent(agent)}${targetQuery(target)}`;
 
-    ws.onopen = () => {
-      setStatus('connected');
-      if (term.cols && term.rows) {
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (!isMounted) return;
+        setStatus('connected');
         ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
-      }
-    };
+      };
 
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        if (msg.type === 'output' && typeof msg.data === 'string') {
-          term.write(msg.data);
-        } else if (msg.type === 'exit') {
-          term.write(`\r\n\x1b[33m[Process exited with code ${msg.exitCode}]\x1b[0m\r\n`);
-          setStatus('disconnected');
-        } else if (msg.type === 'error') {
-          term.write(`\r\n\x1b[31m[Error: ${msg.message}]\x1b[0m\r\n`);
+      ws.onclose = () => {
+        if (!isMounted) return;
+        setStatus('disconnected');
+        reconnectTimeout = setTimeout(connectWs, 3000);
+      };
+
+      ws.onerror = () => {
+        if (!isMounted) return;
+        setStatus('disconnected');
+      };
+
+      ws.onmessage = (event) => {
+        if (!isMounted) return;
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'intercept') {
+            holdIdRef.current = msg.holdId || null;
+            setInterceptedCommand(msg.command);
+            if (onIntercept) {
+              onIntercept(msg.command);
+            }
+          } else if (msg.type === 'session_info') {
+            setFellBack(Boolean(msg.fellBack));
+            setResolvedCommand(msg.resolvedCommand || '');
+          } else if (msg.type === 'output') {
+            term.write(msg.data);
+          }
+        } catch (e) {
+          term.write(event.data);
         }
-      } catch (e) {
-        console.error('Failed to parse WS message:', e);
-      }
+      };
     };
 
-    ws.onerror = () => {
-      setStatus('disconnected');
-    };
+    connectWs();
 
-    ws.onclose = () => {
-      setStatus('disconnected');
-    };
-
-    const dataDisposable = term.onData((data) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'input', data }));
+    term.onData((data) => {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'input', data }));
       }
     });
 
     const handleResize = () => {
-      try {
-        fitAddon.fit();
-        if (ws.readyState === WebSocket.OPEN && term.cols && term.rows) {
-          ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
-        }
-      } catch (e) {
-        // ignore fit error when hidden or detached
+      fitAddon.fit();
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
       }
     };
 
-    const resizeObserver = new ResizeObserver(() => {
-      handleResize();
-    });
+    const onBroadcast = (ev: Event) => {
+      const text = (ev as CustomEvent<{ text?: string }>).detail?.text;
+      if (!text || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+      wsRef.current.send(JSON.stringify({ type: 'input', data: `${text}\r` }));
+    };
 
-    if (containerRef.current) {
-      resizeObserver.observe(containerRef.current);
-    }
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setFindOpen((v) => !v);
+      }
+    };
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener(BROADCAST_EVENT, onBroadcast);
+    window.addEventListener('keydown', onKey);
 
     return () => {
-      resizeObserver.disconnect();
-      dataDisposable.dispose();
-      ws.close();
+      isMounted = false;
+      if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener(BROADCAST_EVENT, onBroadcast);
+      window.removeEventListener('keydown', onKey);
+      if (wsRef.current) wsRef.current.close();
       term.dispose();
     };
-  }, [sessionId, agent, cwd]);
+  }, [sessionId, agent, target?.kind, target?.host, target?.container, target?.pod]);
+
+  useEffect(() => {
+    const term = termRef.current;
+    if (!term || !preferences) return;
+    const colors = getThemeColors(preferences.themeName);
+    term.options.fontSize = preferences.fontSize;
+    term.options.cursorBlink = preferences.cursorBlink;
+    term.options.cursorStyle = preferences.cursorStyle;
+    term.options.theme = { ...term.options.theme, ...colors };
+    fitAddonRef.current?.fit();
+  }, [preferences]);
+
+  // Re-fit xterm viewport whenever isMaximized state toggles
+  useEffect(() => {
+    if (fitAddonRef.current && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      setTimeout(() => {
+        fitAddonRef.current?.fit();
+        if (termRef.current) {
+          wsRef.current?.send(
+            JSON.stringify({ type: 'resize', cols: termRef.current.cols, rows: termRef.current.rows })
+          );
+        }
+      }, 50);
+    }
+  }, [isMaximized]);
+
+  const handleAuthorize = () => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'authorize', holdId: holdIdRef.current }));
+    }
+    holdIdRef.current = null;
+    setInterceptedCommand(null);
+  };
+
+  const handleDeny = () => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'deny', holdId: holdIdRef.current }));
+    }
+    holdIdRef.current = null;
+    setInterceptedCommand(null);
+  };
+
+  const handleCopyScrollback = () => {
+    if (!termRef.current) return;
+    termRef.current.selectAll();
+    const selection = termRef.current.getSelection();
+    if (selection) {
+      navigator.clipboard.writeText(selection);
+      setCopyToast(true);
+      setTimeout(() => setCopyToast(false), 2000);
+    }
+    termRef.current.clearSelection();
+  };
+
+  const handleDownloadLog = () => {
+    if (!termRef.current) return;
+    termRef.current.selectAll();
+    const selection = termRef.current.getSelection() || '';
+    termRef.current.clearSelection();
+
+    const blob = new Blob([selection], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bigcode-${sessionId}-${Date.now()}.log`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleClearScreen = () => {
+    termRef.current?.clear();
+  };
+
+  const handleFind = (next = true) => {
+    if (!searchAddonRef.current || !findQuery) return;
+    if (next) searchAddonRef.current.findNext(findQuery);
+    else searchAddonRef.current.findPrevious(findQuery);
+  };
+
+  const handlePaste = async () => {
+    setMenu(null);
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text && wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'input', data: text }));
+      }
+    } catch {
+      // clipboard permission denied
+    }
+  };
 
   return (
-    <div className="terminal-pane">
+    <div className={`terminal-pane ${isMaximized ? 'maximized' : ''}`}>
       <div className="terminal-header">
         <div className="terminal-header-title">
-          <span className="badge-agent">{agent.toUpperCase()}</span>
+          {onAgentChange ? (
+            <select
+              className="badge-agent agent-select"
+              value={agent}
+              onChange={(e) => onAgentChange(e.target.value)}
+            >
+              {(availableAgents && availableAgents.length
+                ? availableAgents
+                : [
+                    { id: 'bash', displayName: 'bash', available: true },
+                    { id: 'claude', displayName: 'claude' },
+                    { id: 'codex', displayName: 'codex' },
+                    { id: 'gemini', displayName: 'gemini' },
+                    { id: 'grok', displayName: 'grok' },
+                    { id: 'kimi', displayName: 'kimi' },
+                    { id: 'antigravity', displayName: 'antigravity' },
+                  ]
+              ).map((a) => (
+                <option key={a.id} value={a.id} disabled={a.available === false}>
+                  {a.id.toUpperCase()}
+                  {a.available === false ? ' (not installed)' : ''}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="badge-agent">{agent.toUpperCase()}</span>
+          )}
           <span className="badge-session">{sessionId}</span>
-          {title && <span style={{ color: 'var(--text-muted)' }}>- {title}</span>}
+          {isEditingTitle ? (
+            <input
+              type="text"
+              className="session-title-input"
+              value={editedTitle}
+              onChange={(e) => setEditedTitle(e.target.value)}
+              onBlur={() => {
+                setIsEditingTitle(false);
+                if (onRenameTitle) onRenameTitle(editedTitle);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setIsEditingTitle(false);
+                  if (onRenameTitle) onRenameTitle(editedTitle);
+                } else if (e.key === 'Escape') {
+                  setIsEditingTitle(false);
+                  setEditedTitle(title || sessionId);
+                }
+              }}
+              autoFocus
+              style={{
+                background: 'var(--bg-card)',
+                color: 'var(--text-color)',
+                border: '1px solid var(--border-color)',
+                borderRadius: '4px',
+                padding: '2px 6px',
+                fontSize: '11px',
+                marginLeft: '8px',
+                outline: 'none',
+              }}
+            />
+          ) : (
+            <span
+              className="session-title-label"
+              onDoubleClick={() => {
+                setEditedTitle(title || sessionId);
+                setIsEditingTitle(true);
+              }}
+              title="Double click to rename session"
+              style={{
+                marginLeft: '8px',
+                cursor: 'pointer',
+                color: 'var(--text-color)',
+                fontWeight: 'bold',
+                textDecoration: 'underline dotted var(--border-color)',
+              }}
+            >
+              {title || sessionId}
+            </span>
+          )}
+          {target && target.kind !== 'local' && (
+            <span className="fallback-badge" title={targetLabel(target)}>
+              {targetLabel(target)}
+            </span>
+          )}
+          {fellBack && (
+            <span className="fallback-badge" title={`Wanted ${agent}, started ${resolvedCommand || 'bash'}`}>
+              {resolvedCommand || 'bash'} (not {agent})
+            </span>
+          )}
+          {copyToast && <span className="copy-toast">Copied</span>}
         </div>
+
         <div className="terminal-header-controls">
           <div className="conn-status">
             <span className={`status-dot ${status}`}></span>
             <span>{status}</span>
           </div>
+          <button className="pane-icon-btn" onClick={handleCopyScrollback} title="Copy scrollback">Copy</button>
+          <button className="pane-icon-btn" onClick={handleDownloadLog} title="Download log">Log</button>
+          <button className="pane-icon-btn" onClick={handleClearScreen} title="Clear screen">Clear</button>
+          <button className="pane-icon-btn" onClick={() => setFindOpen((v) => !v)} title="Find in output (Ctrl+F)">Find</button>
+          {onToggleMaximize && (
+            <button className={`pane-icon-btn ${isMaximized ? 'active' : ''}`} onClick={onToggleMaximize} title={isMaximized ? 'Restore split' : 'Maximize'}>
+              {isMaximized ? 'Restore' : 'Max'}
+            </button>
+          )}
+          {onClose && (
+            <button className="pane-icon-btn danger" onClick={onClose} title="Close pane">✕</button>
+          )}
         </div>
       </div>
-      <div className="terminal-canvas-container" ref={containerRef} />
+
+      {findOpen && (
+        <div className="pane-find-bar">
+          <input
+            autoFocus
+            value={findQuery}
+            placeholder="Find in output…"
+            onChange={(e) => setFindQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleFind(!e.shiftKey);
+              if (e.key === 'Escape') setFindOpen(false);
+            }}
+          />
+          <button className="pane-icon-btn" onClick={() => handleFind(false)}>Prev</button>
+          <button className="pane-icon-btn" onClick={() => handleFind(true)}>Next</button>
+          <button className="pane-icon-btn" onClick={() => setFindOpen(false)}>✕</button>
+        </div>
+      )}
+
+      <div
+        className="terminal-canvas-container"
+        ref={containerRef}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
+        onClick={() => setMenu(null)}
+      />
+
+      {menu && (
+        <div className="pane-context-menu" style={{ top: menu.y, left: menu.x }}>
+          <button onClick={handlePaste}>Paste</button>
+          <button onClick={() => { handleCopyScrollback(); setMenu(null); }}>Copy scrollback</button>
+          <button onClick={() => { setFindOpen(true); setMenu(null); }}>Find…</button>
+        </div>
+      )}
+
+      {interceptedCommand && (
+        <InterceptorModal
+          command={interceptedCommand}
+          isOpen={!!interceptedCommand}
+          onAuthorize={handleAuthorize}
+          onDeny={handleDeny}
+        />
+      )}
     </div>
   );
 };

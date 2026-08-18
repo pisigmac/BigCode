@@ -1,0 +1,1 @@
+Standard interactive Bash terminal session.

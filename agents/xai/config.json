@@ -1,0 +1,11 @@
+{
+  "id": "xai",
+  "displayName": "xAI Grok Terminal",
+  "command": "bash",
+  "args": ["-c", "grok"],
+  "fallbackCommand": "bash",
+  "badgeColor": "#f97316",
+  "icon": "🚀",
+  "description": "xAI Grok autonomous engineering agent CLI",
+  "enabled": true
+}

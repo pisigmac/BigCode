@@ -1,0 +1,9 @@
+{
+  "name": "bigcode-desktop",
+  "version": "1.0.0",
+  "description": "BigCode Desktop Application — Multi-Agent AI Terminal Cockpit",
+  "main": "main.js",
+  "type": "module",
+  "author": "PlexApps",
+  "license": "MIT"
+}

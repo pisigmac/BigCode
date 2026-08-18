@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Database } from '../src/server/database.js';
 import { PtyManager } from '../src/server/ptyManager.js';
-import { createApp } from '../src/server/index.js';
+import { createApp, AUTH_TOKEN } from '../src/server/index.js';
 import { Hono } from 'hono';
 
 describe('Database & Timeline API', () => {
@@ -63,7 +63,9 @@ describe('Database & Timeline API', () => {
     it('GET /api/timeline should return list of timeline events', async () => {
       await db.logEvent('SESSION_START', 'Pane-1 active');
 
-      const res = await app.request('/api/timeline');
+      const res = await app.request('/api/timeline', {
+        headers: { 'X-ACT-Token': AUTH_TOKEN }
+      });
       expect(res.status).toBe(200);
 
       const body = await res.json();
@@ -76,7 +78,10 @@ describe('Database & Timeline API', () => {
     it('POST /api/timeline/log should log a new event and return 200', async () => {
       const res = await app.request('/api/timeline/log', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'X-ACT-Token': AUTH_TOKEN 
+        },
         body: JSON.stringify({
           eventType: 'USER_ACTION',
           details: 'Clicked handoff button',
@@ -97,7 +102,10 @@ describe('Database & Timeline API', () => {
     it('POST /api/timeline/log should return 400 when eventType is missing', async () => {
       const res = await app.request('/api/timeline/log', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'X-ACT-Token': AUTH_TOKEN 
+        },
         body: JSON.stringify({
           details: 'Missing eventType',
         }),

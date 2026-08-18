@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import { PtyManager } from '../src/server/ptyManager.js';
-import { createApp, formatHandoffPayload } from '../src/server/index.js';
+import { createApp, formatHandoffPayload, AUTH_TOKEN } from '../src/server/index.js';
 
 describe('Session Handoff Pipeline', () => {
   let app: Hono;
@@ -68,7 +68,10 @@ describe('Session Handoff Pipeline', () => {
     it('should return 400 Bad Request when targetId is missing', async () => {
       const res = await app.request('/api/handoff', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'X-ACT-Token': AUTH_TOKEN 
+        },
         body: JSON.stringify({ cwd: '/test/cwd' }),
       });
 
@@ -81,7 +84,10 @@ describe('Session Handoff Pipeline', () => {
     it('should return 400 Bad Request when targetId is not a string', async () => {
       const res = await app.request('/api/handoff', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'X-ACT-Token': AUTH_TOKEN 
+        },
         body: JSON.stringify({ targetId: 12345 }),
       });
 
@@ -94,7 +100,10 @@ describe('Session Handoff Pipeline', () => {
     it('should return 404 if target session does not exist', async () => {
       const res = await app.request('/api/handoff', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'X-ACT-Token': AUTH_TOKEN 
+        },
         body: JSON.stringify({ targetId: 'non-existent' }),
       });
 
@@ -119,7 +128,10 @@ describe('Session Handoff Pipeline', () => {
 
       const res = await app.request('/api/handoff', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'X-ACT-Token': AUTH_TOKEN 
+        },
         body: JSON.stringify({
           targetId: sessionId,
           cwd: '/test/cwd',

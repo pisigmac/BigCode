@@ -12,13 +12,13 @@ export interface CollaborationConfig {
 
 export function createDefaultCollaborationConfig(): CollaborationConfig {
   return {
-    enabled: true,
-    autoPipe: true,
-    sourceAgent: 'agy',
+    enabled: false,
+    autoPipe: false,
+    sourceAgent: 'antigravity',
     targetAgent: 'claude',
     iterationCount: 0,
     intervalSeconds: 10,
-    status: 'ACTIVE',
+    status: 'OFF',
   };
 }
 
@@ -40,9 +40,31 @@ export function formatCollaborationConfig(config: CollaborationConfig): string {
   return `[Cooperative Loop] Status: ${status} | Route: ${config.sourceAgent} -> ${config.targetAgent} | Iterations: ${config.iterationCount} | Auto-Pipe: ${config.autoPipe ? 'ON' : 'OFF'}`;
 }
 
+const getAuthToken = (): string =>
+  (window as any).__ACT_TOKEN__ || new URLSearchParams(window.location.search).get('token') || '';
+
 export const CollaborationLoop: React.FC = () => {
   const [config, setConfig] = useState<CollaborationConfig>(createDefaultCollaborationConfig());
   const [lastPipedAt, setLastPipedAt] = useState<string | null>(null);
+
+  const triggerHandoffStep = async () => {
+    try {
+      const token = getAuthToken();
+      await fetch('/api/handoff', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-ACT-Token': token } : {}),
+        },
+        body: JSON.stringify({
+          sourceId: config.sourceAgent,
+          targetId: config.targetAgent,
+        }),
+      });
+    } catch (e) {
+      console.error('Failed to trigger autopilot handoff step:', e);
+    }
+  };
 
   // Auto loop timer when enabled and autoPipe is ON
   useEffect(() => {
@@ -54,10 +76,11 @@ export const CollaborationLoop: React.FC = () => {
         iterationCount: prev.iterationCount + 1,
       }));
       setLastPipedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      triggerHandoffStep();
     }, config.intervalSeconds * 1000);
 
     return () => clearInterval(timer);
-  }, [config.enabled, config.autoPipe, config.intervalSeconds]);
+  }, [config.enabled, config.autoPipe, config.intervalSeconds, config.sourceAgent, config.targetAgent]);
 
   const toggleEnabled = () => {
     setConfig((prev) => {
@@ -87,6 +110,7 @@ export const CollaborationLoop: React.FC = () => {
       iterationCount: prev.iterationCount + 1,
     }));
     setLastPipedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    triggerHandoffStep();
   };
 
   const handleResetIterations = () => {

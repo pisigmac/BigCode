@@ -1,0 +1,9 @@
+{
+  "id": "quality_tester",
+  "displayName": "QA Tester",
+  "role": "Test Automation & QA Specialist",
+  "badgeColor": "#3fb950",
+  "icon": "🧪",
+  "description": "Writes comprehensive unit, integration, and e2e test suites to guarantee code coverage.",
+  "enabled": true
+}

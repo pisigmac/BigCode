@@ -1,0 +1,11 @@
+{
+  "id": "claude",
+  "displayName": "Claude Code Terminal",
+  "command": "bash",
+  "args": ["-c", "claude"],
+  "fallbackCommand": "bash",
+  "badgeColor": "#a371f7",
+  "icon": "🟣",
+  "description": "Anthropic Claude Code CLI assistant",
+  "enabled": true
+}

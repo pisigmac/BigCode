@@ -1,0 +1,11 @@
+{
+  "id": "bash",
+  "displayName": "Standard Bash Shell",
+  "command": "bash",
+  "args": [],
+  "fallbackCommand": "bash",
+  "badgeColor": "#8b949e",
+  "icon": "💻",
+  "description": "Standard interactive bash shell",
+  "enabled": true
+}

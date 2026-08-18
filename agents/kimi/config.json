@@ -1,0 +1,11 @@
+{
+  "id": "kimi",
+  "displayName": "Kimi Code Terminal",
+  "command": "bash",
+  "args": ["-c", "kimi"],
+  "fallbackCommand": "bash",
+  "badgeColor": "#ec4899",
+  "icon": "🌙",
+  "description": "Moonshot AI Kimi autonomous coding agent CLI",
+  "enabled": true
+}

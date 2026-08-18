@@ -1,0 +1,9 @@
+{
+  "id": "devops",
+  "displayName": "DevOps Engineer",
+  "role": "SRE & CI/CD Specialist",
+  "badgeColor": "#d29922",
+  "icon": "⚙️",
+  "description": "Manages build pipelines, Docker containerization, and environment automation.",
+  "enabled": true
+}

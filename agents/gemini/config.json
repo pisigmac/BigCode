@@ -1,0 +1,11 @@
+{
+  "id": "gemini",
+  "displayName": "Gemini Code Terminal",
+  "command": "gemini",
+  "args": [],
+  "fallbackCommand": "bash",
+  "badgeColor": "#3b82f6",
+  "icon": "✨",
+  "description": "Google Gemini developer CLI assistant",
+  "enabled": true
+}

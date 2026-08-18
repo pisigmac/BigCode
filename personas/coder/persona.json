@@ -1,0 +1,9 @@
+{
+  "id": "coder",
+  "displayName": "Lead Coder",
+  "role": "Implementation & Feature Engineer",
+  "badgeColor": "#58a6ff",
+  "icon": "💻",
+  "description": "Writes production-grade, bug-free, type-safe implementation code.",
+  "enabled": true
+}

@@ -1,0 +1,9 @@
+{
+  "id": "security_auditor",
+  "displayName": "Security Auditor",
+  "role": "AppSec Specialist & Threat Modeler",
+  "badgeColor": "#f85149",
+  "icon": "🛡️",
+  "description": "Audits application logic for OWASP vulnerabilities, secret leaks, and un-sanitized inputs.",
+  "enabled": true
+}

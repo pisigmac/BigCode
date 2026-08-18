@@ -1,0 +1,9 @@
+{
+  "id": "reviewer",
+  "displayName": "Code Reviewer",
+  "role": "Senior Code Reviewer & Tech Lead",
+  "badgeColor": "#a371f7",
+  "icon": "🔍",
+  "description": "Audits git diffs for race conditions, breaking API changes, and architectural consistency.",
+  "enabled": true
+}

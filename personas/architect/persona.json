@@ -1,0 +1,9 @@
+{
+  "id": "architect",
+  "displayName": "System Architect",
+  "role": "System Architect & Tech Lead",
+  "badgeColor": "#f97316",
+  "icon": "🏗️",
+  "description": "Designs high-level system boundaries, API schemas, and scalable component structures.",
+  "enabled": true
+}

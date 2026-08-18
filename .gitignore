@@ -5,3 +5,7 @@ dist/
 package-lock.json
 .superpowers/
 act.db
+.act-token
+.act-port
+.act-audit.jsonl
+

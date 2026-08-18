@@ -13,25 +13,32 @@ export interface ContextPin {
   };
 }
 
+const getAuthToken = (): string =>
+  (window as any).__ACT_TOKEN__ || new URLSearchParams(window.location.search).get('token') || '';
+
 export const ContextPins: React.FC = () => {
-  const [pins, setPins] = useState<ContextPin[]>([
-    {
-      id: 'pin-1',
-      title: 'auth.ts:42',
-      type: 'trace',
-      content: 'Error: Connection timeout at AuthClient.connect (auth.ts:42:15)',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      metadata: { file: 'auth.ts', line: 42, agent: 'agy' },
-    },
-    {
-      id: 'pin-2',
-      title: 'PtySession spawn helper',
-      type: 'snippet',
-      content: 'const session = ptyManager.createSession(id, agent, cwd);',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      metadata: { file: 'ptyManager.ts', agent: 'claude' },
-    },
-  ]);
+  const [pins, setPins] = useState<ContextPin[]>([]);
+
+  const fetchPins = async () => {
+    try {
+      const token = getAuthToken();
+      const res = await fetch('/api/pins', {
+        headers: token ? { 'X-ACT-Token': token } : {},
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.pins)) {
+          setPins(data.pins);
+        }
+      }
+    } catch (e) {
+      console.error('Failed to fetch context pins:', e);
+    }
+  };
+
+  React.useEffect(() => {
+    fetchPins();
+  }, []);
 
   const [expandedPinId, setExpandedPinId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
@@ -40,7 +47,7 @@ export const ContextPins: React.FC = () => {
   const [newContent, setNewContent] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const handleAddPin = (e: React.FormEvent) => {
+  const handleAddPin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newContent.trim()) return;
 
@@ -57,24 +64,60 @@ export const ContextPins: React.FC = () => {
     setNewContent('');
     setNewType('snippet');
     setShowAddModal(false);
+
+    try {
+      const token = getAuthToken();
+      await fetch('/api/pins', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-ACT-Token': token } : {}),
+        },
+        body: JSON.stringify(pin),
+      });
+    } catch (e) {
+      console.error('Failed to persist pin:', e);
+    }
   };
 
-  const handlePinSnapshot = () => {
+  const handlePinSnapshot = async () => {
     const snapshotPin: ContextPin = {
       id: `pin-snap-${Date.now()}`,
       title: `Workspace Snapshot`,
       type: 'snapshot',
-      content: `CWD: ${window.location.host || 'localhost:8080'}\nStatus: Active Sessions (pane-1, pane-2)\nFiles: src/server/contextWatcher.ts, src/client/components/ContextPins.tsx`,
+      content: `CWD: ${window.location.host || 'localhost:8080'}\nCaptured: ${new Date().toLocaleString()}`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       metadata: { agent: 'system' },
     };
     setPins((prev) => [snapshotPin, ...prev]);
+    try {
+      const token = getAuthToken();
+      await fetch('/api/pins', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-ACT-Token': token } : {}),
+        },
+        body: JSON.stringify(snapshotPin),
+      });
+    } catch (e) {
+      console.error('Failed to persist snapshot pin:', e);
+    }
   };
 
-  const handleDeletePin = (id: string, e: React.MouseEvent) => {
+  const handleDeletePin = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setPins((prev) => prev.filter((p) => p.id !== id));
     if (expandedPinId === id) setExpandedPinId(null);
+    try {
+      const token = getAuthToken();
+      await fetch(`/api/pins/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: token ? { 'X-ACT-Token': token } : {},
+      });
+    } catch (e) {
+      console.error('Failed to delete pin:', e);
+    }
   };
 
   const handleCopy = (pin: ContextPin, e: React.MouseEvent) => {
@@ -99,11 +142,20 @@ export const ContextPins: React.FC = () => {
     }
   };
 
+  const [activeCategory, setActiveCategory] = useState<string>('All');
+
+  const categories = ['All', 'Snippet', 'Trace', 'Snapshot'];
+
+  const filteredPins = pins.filter((p) => {
+    if (activeCategory === 'All') return true;
+    return p.type.toLowerCase() === activeCategory.toLowerCase();
+  });
+
   return (
     <div className="sidebar-section context-pins-section">
       <div className="context-pins-header">
         <div className="sidebar-section-title" style={{ margin: 0 }}>
-          Global Context Pins ({pins.length})
+          Team Pins ({filteredPins.length})
         </div>
         <button
           className="btn-icon-add"
@@ -112,6 +164,27 @@ export const ContextPins: React.FC = () => {
         >
           {showAddModal ? '✕' : '+'}
         </button>
+      </div>
+
+      {/* Category Filter Pills (BIZ-02) */}
+      <div style={{ display: 'flex', gap: '4px', margin: '8px 0', flexWrap: 'wrap' }}>
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setActiveCategory(cat)}
+            style={{
+              background: activeCategory === cat ? 'rgba(56, 139, 253, 0.2)' : 'var(--bg-card)',
+              border: `1px solid ${activeCategory === cat ? '#58a6ff' : 'var(--border-color)'}`,
+              color: activeCategory === cat ? '#58a6ff' : 'var(--text-muted)',
+              padding: '2px 8px',
+              borderRadius: '12px',
+              fontSize: '11px',
+              cursor: 'pointer',
+            }}
+          >
+            {cat}
+          </button>
+        ))}
       </div>
 
       {showAddModal && (
@@ -159,10 +232,10 @@ export const ContextPins: React.FC = () => {
       </div>
 
       <div className="pins-list">
-        {pins.length === 0 ? (
-          <div className="empty-pins-msg">No context items pinned yet.</div>
+        {filteredPins.length === 0 ? (
+          <div className="empty-pins-msg">No context items in this category.</div>
         ) : (
-          pins.map((pin) => {
+          filteredPins.map((pin) => {
             const isExpanded = expandedPinId === pin.id;
             return (
               <div

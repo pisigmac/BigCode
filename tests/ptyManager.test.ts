@@ -20,10 +20,10 @@ describe('PtyManager', () => {
     const id = 'test-session-1';
     activeSessionIds.add(id);
 
-    const session = manager.createSession(id, 'agy', process.cwd());
+    const session = manager.createSession(id, 'antigravity', process.cwd());
     expect(session).toBeDefined();
     expect(session.id).toBe(id);
-    expect(session.agent).toBe('agy');
+    expect(session.agent).toBe('antigravity');
     expect(session.shell).toBeDefined();
   });
 
@@ -52,7 +52,7 @@ describe('PtyManager', () => {
     const id = 'test-session-4';
     activeSessionIds.add(id);
 
-    manager.createSession(id, 'agy', process.cwd());
+    manager.createSession(id, 'antigravity', process.cwd());
     expect(manager.getSession(id)).toBeDefined();
 
     manager.killSession(id);

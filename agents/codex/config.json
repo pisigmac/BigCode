@@ -1,0 +1,11 @@
+{
+  "id": "codex",
+  "displayName": "OpenAI Codex Terminal",
+  "command": "codex",
+  "args": [],
+  "fallbackCommand": "bash",
+  "badgeColor": "#3fb950",
+  "icon": "🟢",
+  "description": "OpenAI Codex terminal assistant",
+  "enabled": true
+}

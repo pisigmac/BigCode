@@ -1,32 +1,226 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { TerminalPane } from './components/TerminalPane.tsx';
 import { ContextPins } from './components/ContextPins.tsx';
 import { CollaborationLoop } from './components/CollaborationLoop.tsx';
 import { HandoffHud } from './components/HandoffHud.tsx';
 import { TimeTravelScrubber } from './components/TimeTravelScrubber.tsx';
+import { AgentArena } from './components/AgentArena.tsx';
+import { QrModal } from './components/QrModal.tsx';
+import { RelationshipMap } from './components/RelationshipMap.tsx';
+import { ShowreelRecorder } from './components/ShowreelRecorder.tsx';
+import { CommandPalette } from './components/CommandPalette.tsx';
+import { TerminalSettingsModal, TerminalPreferences } from './components/TerminalSettingsModal.tsx';
+import { GitDiffModal } from './components/GitDiffModal.tsx';
+import { RoiAnalyticsModal } from './components/RoiAnalyticsModal.tsx';
+import { SsoBar } from './components/SsoBar.tsx';
+import { LogsModal } from './components/LogsModal.tsx';
+import { sendTaskNotification } from './utils/notification.ts';
+import { broadcastToPanes } from './utils/bus.ts';
+import { authFetch, bootstrapSession } from './utils/auth.ts';
+import { MultiHostModal } from './components/MultiHostModal.tsx';
+import type { SessionTarget } from '../server/hostTarget.ts';
+import { targetLabel } from '../server/hostTarget.ts';
 
 interface ActivePane {
   id: string;
   sessionId: string;
   agent: string;
   title: string;
+  target?: SessionTarget;
 }
 
-export const App: React.FC = () => {
-  const [panes] = useState<ActivePane[]>([
-    { id: 'pane-1', sessionId: 'pane-1', agent: 'agy', title: 'AGY Assistant' },
-    { id: 'pane-2', sessionId: 'pane-2', agent: 'claude', title: 'Claude Code' },
-  ]);
+export interface RegisteredAgent {
+  id: string;
+  displayName: string;
+  command: string;
+  badgeColor: string;
+  icon: string;
+  description: string;
+  available?: boolean;
+}
 
-  const triggerHandoff = async () => {
-    const res = await fetch('/api/handoff', {
+const STORAGE_KEY_PANES = '__BIGCODE_PANES_LAYOUT__';
+const STORAGE_KEY_PREFS = '__BIGCODE_TERMINAL_PREFS__';
+const STORAGE_KEY_SIDEBAR = '__BIGCODE_SIDEBAR_COLLAPSED__';
+const STORAGE_KEY_TIMELINE = '__BIGCODE_SHOW_TIMELINE__';
+const STORAGE_KEY_HONEST = '__BIGCODE_HONEST_V1__';
+
+const DEFAULT_PREFERENCES: TerminalPreferences = {
+  fontSize: 14,
+  themeName: 'darkplus',
+  cursorStyle: 'block',
+  cursorBlink: true,
+};
+
+export const App: React.FC = () => {
+  // ENH-01: Terminal Layout Session Persistence (localStorage)
+  const [panes, setPanes] = useState<ActivePane[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_PANES);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return [{ id: 'pane-1', sessionId: 'pane-1', agent: 'bash', title: 'bash' }];
+  });
+
+  // ENH-05: Terminal Customization Preferences
+  const [preferences, setPreferences] = useState<TerminalPreferences>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_PREFS);
+      if (saved) return { ...DEFAULT_PREFERENCES, ...JSON.parse(saved) };
+    } catch (e) {}
+    return DEFAULT_PREFERENCES;
+  });
+
+  const [registeredAgents, setRegisteredAgents] = useState<RegisteredAgent[]>([]);
+  const [gitBranch, setGitBranch] = useState<string>('main');
+  const [maximizedPaneId, setMaximizedPaneId] = useState<string | null>(null);
+  const [showArena, setShowArena] = useState<boolean>(false);
+  const [showQr, setShowQr] = useState<boolean>(false);
+  const [showMap, setShowMap] = useState<boolean>(false);
+  const [showShowreel, setShowShowreel] = useState<boolean>(false);
+  const [showPalette, setShowPalette] = useState<boolean>(false);
+  const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [showDiff, setShowDiff] = useState<boolean>(false);
+  const [showRoi, setShowRoi] = useState<boolean>(false);
+  const [showLogs, setShowLogs] = useState<boolean>(false);
+  const [showMore, setShowMore] = useState<boolean>(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => localStorage.getItem(STORAGE_KEY_SIDEBAR) === '1');
+  const [showTimeline, setShowTimeline] = useState<boolean>(() => localStorage.getItem(STORAGE_KEY_TIMELINE) === '1');
+  const [honestyNote, setHonestyNote] = useState('');
+  const [showTarget, setShowTarget] = useState(false);
+
+  // ENH-01: Save layout persistence whenever panes array changes
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_PANES, JSON.stringify(panes));
+    } catch (e) {}
+  }, [panes]);
+
+  // ENH-05: Save preferences whenever preferences state changes
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify(preferences));
+    } catch (e) {}
+  }, [preferences]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY_SIDEBAR, sidebarCollapsed ? '1' : '0');
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY_TIMELINE, showTimeline ? '1' : '0');
+  }, [showTimeline]);
+
+  // ENH-03: Cmd+K / Ctrl+K Global Keyboard Shortcut Listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowPalette((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const start = async () => {
+      await bootstrapSession();
+      const res = await authFetch('/api/agents');
+      const data = await res.json();
+      if (!(data.success && Array.isArray(data.agents))) return;
+      setRegisteredAgents(data.agents);
+      const available = (data.agents as RegisteredAgent[]).filter((a) => a.available && a.id !== 'bash');
+      const honestDone = localStorage.getItem(STORAGE_KEY_HONEST) === '1';
+      if (!honestDone) {
+        const picks = available.slice(0, 2);
+        const next: ActivePane[] =
+          picks.length === 0
+            ? [{ id: 'pane-1', sessionId: 'pane-1', agent: 'bash', title: 'bash' }]
+            : picks.map((a, i) => ({
+                id: `pane-${i + 1}`,
+                sessionId: `pane-${i + 1}`,
+                agent: a.id,
+                title: a.displayName,
+              }));
+        setPanes(next);
+        localStorage.setItem(STORAGE_KEY_HONEST, '1');
+        if (picks.length === 0) {
+          setHonestyNote('No AI CLIs on PATH. Started bash. Install claude/codex/gemini and add a pane.');
+        }
+        return;
+      }
+      setPanes((prev) => {
+        let changed = false;
+        const remapped = prev.map((p) => {
+          if (p.target && p.target.kind !== 'local') return p;
+          if (p.agent === 'bash') return p;
+          const meta = (data.agents as RegisteredAgent[]).find((a) => a.id === p.agent);
+          if (meta && meta.available) return p;
+          changed = true;
+          return { ...p, agent: 'bash', title: `bash (wanted ${p.agent})` };
+        });
+        if (changed) {
+          setHonestyNote('A saved pane asked for a CLI that is not installed. It is labeled bash.');
+        }
+        return remapped;
+      });
+    };
+    start().catch(() => {});
+
+    authFetch('/api/workspace/files')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.gitBranch) setGitBranch(data.gitBranch);
+      })
+      .catch(() => {});
+  }, []);
+
+  const addPane = (agent = 'bash', target?: SessionTarget) => {
+    const nextIdx = panes.length + 1;
+    const id = `pane-${Date.now().toString().slice(-4)}`;
+    const regAgent = registeredAgents.find((a) => a.id === agent);
+    const titleName = target
+      ? `${targetLabel(target)} · ${agent}`
+      : regAgent
+        ? regAgent.displayName
+        : agent.toUpperCase();
+    setPanes((prev) => [
+      ...prev,
+      { id, sessionId: id, agent, title: `${titleName} ${nextIdx}`, target },
+    ]);
+  };
+
+  const removePane = (id: string) => {
+    setPanes((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const renamePane = (id: string, newTitle: string) => {
+    setPanes((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, title: newTitle } : p))
+    );
+  };
+
+  const changeAgent = (id: string, newAgent: string) => {
+    const regAgent = registeredAgents.find((a) => a.id === newAgent);
+    const titleName = regAgent ? regAgent.displayName : newAgent.toUpperCase();
+    setPanes((prev) =>
+      prev.map((p) =>
+        p.id === id ? { ...p, agent: newAgent, title: titleName } : p
+      )
+    );
+  };
+
+  const triggerHandoff = async (sourceId: string, targetId: string) => {
+    const res = await authFetch('/api/handoff', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        targetId: 'pane-2',
-        cwd: '/workspace/bigcode',
-        gitDiff: 'uncommitted modifications in auth.ts',
-        lastError: 'auth.ts:42 signature validation failure',
+        sourceId,
+        targetId,
       }),
     });
     if (!res.ok) {
@@ -35,82 +229,213 @@ export const App: React.FC = () => {
     }
   };
 
+  const openTool = (fn: () => void) => {
+    setShowMore(false);
+    fn();
+  };
+
   return (
-    <div className="act-app">
-      <aside className="act-sidebar">
+    <div className="act-app" data-theme={preferences.themeName}>
+      <aside className={`act-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <div className="sidebar-header">
-          <div className="logo-badge">ACT</div>
-          <div>
-            <h1>ACT Terminal</h1>
-            <p>Agent Collaboration</p>
-          </div>
+          <img src="/logo.png" alt="BigCode" className="sidebar-logo" />
+          {!sidebarCollapsed && (
+            <div>
+              <h1>BigCode</h1>
+              <p>Agent cockpit</p>
+            </div>
+          )}
         </div>
 
-        <div className="sidebar-section">
-          <div className="sidebar-section-title">Active Agents</div>
-          <div className="agent-list">
-            {panes.map((pane) => (
-              <div className="agent-item" key={pane.id}>
-                <div className="agent-info">
-                  <span className="status-dot"></span>
-                  <span className="agent-name">{pane.agent}</span>
-                </div>
-                <span className="agent-session">{pane.sessionId}</span>
+        {!sidebarCollapsed && (
+          <>
+            <div className="sidebar-section">
+              <div className="sidebar-section-title row-between">
+                <span>Panes ({panes.length})</span>
+                <button className="btn-icon-add" onClick={() => addPane('bash')} title="Add bash pane">+</button>
               </div>
-            ))}
-          </div>
-        </div>
+              <div className="agent-list">
+                {panes.map((pane) => (
+                  <div className={`agent-item ${maximizedPaneId === pane.id ? 'active' : ''}`} key={pane.id}>
+                    <div className="agent-info">
+                      <span className="status-dot"></span>
+                      <span className="agent-name">{pane.agent}</span>
+                    </div>
+                    <span className="agent-session">{pane.sessionId}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
 
-        <ContextPins />
+            <ContextPins />
+            <CollaborationLoop />
 
-        <CollaborationLoop />
-
-        <div className="sidebar-section">
-          <div className="sidebar-section-title">Workspace Info</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.5' }}>
-            <div><strong>Layout:</strong> Split (2 Panes)</div>
-            <div><strong>Server:</strong> localhost:8080</div>
-          </div>
-        </div>
-
-        <div className="sidebar-footer">
-          <span>ACT v1.0.0</span>
-          <span>Port 8080</span>
-        </div>
+            <div className="sidebar-footer">
+              <span>v1.0.0</span>
+              <span>{gitBranch}</span>
+            </div>
+          </>
+        )}
       </aside>
 
       <main className="act-main">
         <header className="top-bar">
           <div className="top-bar-title">
-            <span>Agent Collaboration Workspace</span>
+            <button className="pane-icon-btn" onClick={() => setSidebarCollapsed((v) => !v)} title="Toggle sidebar">
+              {sidebarCollapsed ? '»' : '«'}
+            </button>
+            <span className="workspace-name">Workspace</span>
+            <span className="branch-badge">{gitBranch}</span>
           </div>
           <div className="top-bar-actions">
-            <button
-              className="btn-action"
-              onClick={() => window.location.reload()}
-            >
-              Reconnect All
+            <SsoBar />
+            <button className="btn-action primary" onClick={() => setShowPalette(true)} title="Command palette (Ctrl+K)">
+              ⌘K
             </button>
+            <button className="btn-action" onClick={() => setShowDiff(true)}>Diff</button>
+            <button className="btn-action" onClick={() => setShowLogs(true)}>Logs</button>
+            <button className="btn-action" onClick={() => setShowSettings(true)}>Prefs</button>
+            <button className="btn-action" onClick={() => addPane('bash')}>+ Pane</button>
+            <div className="more-wrap">
+              <button className="btn-action" onClick={() => setShowMore((v) => !v)}>More</button>
+              {showMore && (
+                <div className="more-menu" onMouseLeave={() => setShowMore(false)}>
+                  <button onClick={() => openTool(() => setShowTarget(true))}>SSH / Docker / K8s pane</button>
+                  <button onClick={() => openTool(() => setShowArena(true))}>Arena</button>
+                  <button onClick={() => openTool(() => setShowMap(true))}>Relationship map</button>
+                  <button onClick={() => openTool(() => setShowShowreel(true))}>Showreel</button>
+                  <button onClick={() => openTool(() => setShowQr(true))}>QR companion</button>
+                  <button onClick={() => openTool(() => setShowRoi(true))}>Analytics</button>
+                  <button onClick={() => { setShowTimeline((v) => !v); setShowMore(false); }}>
+                    {showTimeline ? 'Hide timeline' : 'Show timeline'}
+                  </button>
+                  {(registeredAgents.filter((a) => a.available).length
+                    ? registeredAgents.filter((a) => a.available)
+                    : ([{ id: 'bash', displayName: 'bash', available: true }] as RegisteredAgent[])
+                  ).slice(0, 6).map((ag) => (
+                    <button key={ag.id} onClick={() => openTool(() => addPane(ag.id))}>
+                      Split {ag.displayName.split(' ')[0]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
-        <TimeTravelScrubber />
+        {honestyNote && (
+          <div className="honesty-banner">
+            <span>{honestyNote}</span>
+            <button type="button" onClick={() => setHonestyNote('')}>Dismiss</button>
+          </div>
+        )}
 
-        <div className="terminal-split-wrapper">
-          {panes.map((pane) => (
-            <TerminalPane
-              key={pane.id}
-              sessionId={pane.sessionId}
-              agent={pane.agent}
-              title={pane.title}
-            />
-          ))}
-        </div>
+        {showTimeline && <TimeTravelScrubber />}
 
-        <HandoffHud onTriggerHandoff={triggerHandoff} />
+        {panes.length === 0 ? (
+          <div className="empty-panes-placeholder" style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--text-muted)',
+            gap: '16px',
+            background: 'var(--bg-main)',
+            minHeight: '200px',
+          }}>
+            <h3 style={{ margin: 0 }}>No active terminal sessions</h3>
+            <p style={{ margin: 0, fontSize: '14px' }}>Launch a local agent or configure remote SSH/Docker/Kubernetes connections.</p>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button
+                className="btn-primary"
+                onClick={() => setShowTarget(true)}
+                style={{ padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', background: 'var(--accent-blue)', color: '#fff', border: 'none' }}
+              >
+                🌐 Connect Multi-Host
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={() => addPane('bash')}
+                style={{ padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', background: 'var(--bg-card)', color: 'var(--text-color)', border: '1px solid var(--border-color)' }}
+              >
+                + Local Terminal
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="terminal-split-wrapper" style={{ position: 'relative' }}>
+            {panes.map((pane) => (
+              <TerminalPane
+                key={pane.id}
+                sessionId={pane.sessionId}
+                agent={pane.agent}
+                title={pane.title}
+                isMaximized={maximizedPaneId === pane.id}
+                preferences={preferences}
+                onToggleMaximize={() => setMaximizedPaneId(maximizedPaneId === pane.id ? null : pane.id)}
+                onClose={() => removePane(pane.id)}
+                onRenameTitle={(newTitle) => renamePane(pane.id, newTitle)}
+                onAgentChange={(newAgent) => changeAgent(pane.id, newAgent)}
+                availableAgents={registeredAgents}
+                target={pane.target}
+              />
+            ))}
+          </div>
+        )}
+
+        <HandoffHud
+          sessions={panes}
+          onTriggerHandoff={triggerHandoff}
+        />
+
+        {showArena && <AgentArena sessions={panes} onClose={() => setShowArena(false)} />}
+        {showTarget && (
+          <MultiHostModal
+            availableAgents={registeredAgents}
+            onClose={() => setShowTarget(false)}
+            onConnect={(target, title, agent) => {
+              const id = `pane-${Date.now().toString().slice(-4)}`;
+              setPanes((prev) => [
+                ...prev,
+                { id, sessionId: id, agent, title, target },
+              ]);
+            }}
+          />
+        )}
+        {showQr && <QrModal onClose={() => setShowQr(false)} />}
+        {showMap && <RelationshipMap onClose={() => setShowMap(false)} />}
+        {showShowreel && <ShowreelRecorder onClose={() => setShowShowreel(false)} />}
+        {showDiff && <GitDiffModal onClose={() => setShowDiff(false)} />}
+        {showLogs && <LogsModal onClose={() => setShowLogs(false)} />}
+        {showRoi && <RoiAnalyticsModal onClose={() => setShowRoi(false)} />}
+
+        <CommandPalette
+          isOpen={showPalette}
+          onClose={() => setShowPalette(false)}
+          onBroadcast={(promptText) => {
+            broadcastToPanes(promptText);
+            sendTaskNotification('Broadcast', `Sent to ${panes.length} panes`);
+          }}
+          onOpenLogs={() => setShowLogs(true)}
+          onOpenDiff={() => setShowDiff(true)}
+          onAddPane={(agent) => addPane(agent)}
+          onOpenArena={() => setShowArena(true)}
+          onOpenMap={() => setShowMap(true)}
+          onOpenShowreel={() => setShowShowreel(true)}
+          onOpenSettings={() => setShowSettings(true)}
+        />
+
+        <TerminalSettingsModal
+          isOpen={showSettings}
+          preferences={preferences}
+          onUpdatePreferences={(newPrefs) => setPreferences((prev) => ({ ...prev, ...newPrefs }))}
+          onClose={() => setShowSettings(false)}
+        />
       </main>
     </div>
   );
 };
 
 export default App;
+
