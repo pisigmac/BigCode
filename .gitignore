@@ -10,5 +10,7 @@ act.db
 .act-audit.jsonl
 desktop/main.js
 desktop/preload.js
+.run/
+
 
 
