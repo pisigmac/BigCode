@@ -8,4 +8,7 @@ act.db
 .act-token
 .act-port
 .act-audit.jsonl
+desktop/main.js
+desktop/preload.js
+
 
