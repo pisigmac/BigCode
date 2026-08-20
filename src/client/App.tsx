@@ -142,6 +142,41 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleExportLayout = () => {
+    const dataStr = JSON.stringify(tabs, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bigcode-layout-${Date.now().toString().slice(-4)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportLayout = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const parsed = JSON.parse(event.target?.result as string);
+        if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].panes) {
+          setTabs(parsed);
+          if (parsed[0].id) {
+            setActiveTabId(parsed[0].id);
+          }
+        } else {
+          alert('Invalid layout profile structure. Must be an array of workspace tabs.');
+        }
+      } catch (err) {
+        alert('Failed to parse layout file.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
   // ENH-05: Terminal Customization Preferences
   const [preferences, setPreferences] = useState<TerminalPreferences>(() => {
     try {
@@ -528,6 +563,54 @@ export const App: React.FC = () => {
           >
             ➕ Add Tab
           </button>
+          
+          <div style={{ width: '1px', height: '18px', background: '#30363d', margin: '0 8px' }}></div>
+
+          <button
+            onClick={handleExportLayout}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#8b949e',
+              cursor: 'pointer',
+              padding: '10px 12px',
+              fontSize: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+            title="Export current workspace profile to a JSON file"
+            onMouseEnter={(e) => e.currentTarget.style.color = '#58a6ff'}
+            onMouseLeave={(e) => e.currentTarget.style.color = '#8b949e'}
+          >
+            📤 Export
+          </button>
+
+          <label
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#8b949e',
+              cursor: 'pointer',
+              padding: '10px 12px',
+              fontSize: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              userSelect: 'none',
+            }}
+            title="Import a saved workspace profile JSON file"
+            onMouseEnter={(e) => e.currentTarget.style.color = '#58a6ff'}
+            onMouseLeave={(e) => e.currentTarget.style.color = '#8b949e'}
+          >
+            📥 Import
+            <input
+              type="file"
+              accept=".json"
+              onChange={handleImportLayout}
+              style={{ display: 'none' }}
+            />
+          </label>
         </div>
 
         {panes.length === 0 ? (
