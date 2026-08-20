@@ -6,6 +6,7 @@ export interface TerminalPreferences {
   themeName: 'darkplus' | 'dracula' | 'monokai' | 'solarized';
   cursorStyle: 'block' | 'underline' | 'bar';
   cursorBlink: boolean;
+  idleTimeout?: number;
 }
 
 interface TerminalSettingsModalProps {
@@ -185,6 +186,23 @@ export const TerminalSettingsModal: React.FC<TerminalSettingsModalProps> = ({
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Idle Timeout Setting */}
+        <div style={{ marginBottom: '20px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <label style={{ fontSize: '13px', fontWeight: 600 }}>Idle Agent Timeout</label>
+            <span style={{ fontSize: '13px', fontFamily: 'monospace', color: '#58a6ff' }}>{preferences.idleTimeout || 1000}s</span>
+          </div>
+          <input
+            type="range"
+            min="60"
+            max="3600"
+            step="10"
+            value={preferences.idleTimeout || 1000}
+            onChange={(e) => onUpdatePreferences({ idleTimeout: parseInt(e.target.value, 10) })}
+            style={{ width: '100%', cursor: 'pointer' }}
+          />
         </div>
 
         {/* ENH-06: Custom Safety Interceptor Rules */}

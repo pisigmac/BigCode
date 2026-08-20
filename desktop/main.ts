@@ -19,15 +19,21 @@ import http from 'http';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+process.on('uncaughtException', (err) => {
+  console.error('UNCAUGHT EXCEPTION IN MAIN PROCESS:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('UNHANDLED REJECTION IN MAIN PROCESS:', reason);
+});
+
 let mainWindow: any = null;
 let tray: any = null;
 let serverProcess: ChildProcess | null = null;
 let serverPort = 8080;
 
-// Fix VAAPI and Wayland/Vulkan issues on Linux
+// Fix VAAPI and Wayland/Vulkan issues on Linux by disabling hardware acceleration
 if (process.platform === 'linux') {
-  app.commandLine.appendSwitch('disable-features', 'Vulkan');
-  app.commandLine.appendSwitch('disable-accelerated-video-decode');
+  app.disableHardwareAcceleration();
 }
 let authToken = '';
 
@@ -191,7 +197,7 @@ async function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: true,
+      sandbox: false,
     },
   });
 

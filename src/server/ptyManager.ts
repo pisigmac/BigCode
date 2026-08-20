@@ -14,6 +14,7 @@ export interface PtySession {
   resolvedCommand: string;
   requestedCommand: string;
   target: SessionTarget;
+  cwd: string;
 }
 
 export class PtyManager {
@@ -76,6 +77,7 @@ export class PtyManager {
       resolvedCommand: command,
       requestedCommand,
       target,
+      cwd,
     };
 
     ptyProcess.onExit((exitInfo) => {

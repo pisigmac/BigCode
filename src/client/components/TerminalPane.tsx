@@ -56,11 +56,24 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
   const [resolvedCommand, setResolvedCommand] = useState('');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState(title || sessionId);
+  const [idleCountdown, setIdleCountdown] = useState<number | null>(null);
+  const [secondsIdle, setSecondsIdle] = useState<number>(0);
+  const [isFocused, setIsFocused] = useState<boolean>(false);
+  const lastActivityRef = useRef<number>(Date.now());
+  const lastOutputRef = useRef<number>(0);
   const holdIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setEditedTitle(title || sessionId);
   }, [title, sessionId]);
+
+  useEffect(() => {
+    const limit = preferences?.idleTimeout || 1000;
+    const remaining = Math.max(0, limit - secondsIdle);
+    const isBusy = isFocused || (Date.now() - lastOutputRef.current < 2000);
+    const statusText = isBusy ? 'Active' : `${remaining}s`;
+    window.dispatchEvent(new CustomEvent('pane-idle-update', { detail: { sessionId, statusText } }));
+  }, [sessionId, secondsIdle, isFocused, preferences?.idleTimeout]);
 
   // Map theme names to xterm color themes
   const getThemeColors = (themeName?: string) => {
@@ -141,10 +154,21 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       }
     });
 
-    // Notify when pane gets focus
-    term.onFocus(() => {
+    // Notify when pane gets focus using DOM focus event on terminal textarea
+    const textarea = term.textarea;
+    const handleFocus = () => {
+      lastActivityRef.current = Date.now();
+      setSecondsIdle(0);
+      setIsFocused(true);
       window.dispatchEvent(new CustomEvent('pane-focus', { detail: { sessionId } }));
-    });
+    };
+    const handleBlur = () => {
+      setIsFocused(false);
+    };
+    if (textarea) {
+      textarea.addEventListener('focus', handleFocus);
+      textarea.addEventListener('blur', handleBlur);
+    }
 
     // Direct input execution listener for Command History execution
     const handleHistoryInput = (e: Event) => {
@@ -202,6 +226,7 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
 
         ws.onmessage = (event) => {
           if (!isMounted) return;
+          lastActivityRef.current = Date.now();
           try {
             const msg = JSON.parse(event.data);
             if (msg.type === 'intercept') {
@@ -214,13 +239,19 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
               setFellBack(Boolean(msg.fellBack));
               setResolvedCommand(msg.resolvedCommand || '');
             } else if (msg.type === 'output') {
+              lastOutputRef.current = Date.now();
               term.write(msg.data);
             } else if (msg.type === 'error') {
               disableReconnect = true;
               term.write(`\r\n\x1b[31m[System Error] ${msg.message}\x1b[0m\r\n`);
             } else if (msg.type === 'exit') {
               disableReconnect = true;
-              term.write(`\r\n\x1b[33m[System] Process exited with code ${msg.exitCode}\x1b[0m\r\n`);
+              term.write(`\r\n\x1b[33m[System] Process exited with code ${msg.exitCode}. Falling back to bash...\x1b[0m\r\n`);
+              if (agent !== 'bash' && onAgentChange) {
+                setTimeout(() => {
+                  onAgentChange('bash');
+                }, 1000);
+              }
             }
           } catch (e) {
             term.write(event.data);
@@ -231,6 +262,7 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       connectWs();
 
     term.onData((data) => {
+      lastActivityRef.current = Date.now();
       if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'input', data }));
       }
@@ -256,12 +288,40 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       }
     };
 
+    const idleInterval = setInterval(() => {
+      if (agent === 'bash') {
+        setIdleCountdown(null);
+        setSecondsIdle(0);
+        return;
+      }
+
+      const limit = preferences?.idleTimeout || 1000;
+      const idleTime = Math.floor((Date.now() - lastActivityRef.current) / 1000);
+      setSecondsIdle(idleTime);
+
+      if (idleTime >= limit) {
+        term.write(`\r\n\x1b[31m[System] Session has been idle for ${idleTime}s. Auto-exiting to bash...\x1b[0m\r\n`);
+        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+          wsRef.current.close();
+        }
+        if (onAgentChange) {
+          onAgentChange('bash');
+        }
+        setIdleCountdown(null);
+      } else if (idleTime >= limit - 5) {
+        setIdleCountdown(limit - idleTime);
+      } else {
+        setIdleCountdown(null);
+      }
+    }, 1000);
+
     window.addEventListener('resize', handleResize);
     window.addEventListener(BROADCAST_EVENT, onBroadcast);
     window.addEventListener('keydown', onKey);
 
     return () => {
       isMounted = false;
+      clearInterval(idleInterval);
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener(BROADCAST_EVENT, onBroadcast);
@@ -269,6 +329,10 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       window.removeEventListener(`pane-input-${sessionId}`, handleHistoryInput);
       if (canvas) {
         canvas.removeEventListener('auxclick', handleAuxClick);
+      }
+      if (textarea) {
+        textarea.removeEventListener('focus', handleFocus);
+        textarea.removeEventListener('blur', handleBlur);
       }
       if (wsRef.current) wsRef.current.close();
       term.dispose();
@@ -541,6 +605,45 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
           <button onClick={handlePaste}>Paste</button>
           <button onClick={() => { handleCopyScrollback(); setMenu(null); }}>Copy scrollback</button>
           <button onClick={() => { setFindOpen(true); setMenu(null); }}>Find…</button>
+        </div>
+      )}
+
+      {idleCountdown !== null && (
+        <div style={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          background: '#161b22',
+          border: '2px solid #f85149',
+          borderRadius: '8px',
+          padding: '16px 24px',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
+          zIndex: 100,
+          textAlign: 'center',
+          color: '#c9d1d9',
+          fontFamily: 'sans-serif'
+        }}>
+          <h4 style={{ margin: '0 0 8px 0', color: '#ff7b72' }}>Idle Session Warning ⚠️</h4>
+          <p style={{ margin: '0 0 12px 0', fontSize: '13px' }}>Agent is idle. Closing session in <strong>{idleCountdown}</strong> seconds...</p>
+          <button
+            onClick={() => {
+              lastActivityRef.current = Date.now();
+              setIdleCountdown(null);
+            }}
+            style={{
+              background: '#238636',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '4px',
+              padding: '6px 12px',
+              cursor: 'pointer',
+              fontSize: '12px',
+              fontWeight: 'bold'
+            }}
+          >
+            Keep Active
+          </button>
         </div>
       )}
 

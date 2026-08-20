@@ -30,7 +30,7 @@ import type { SsoUserRecord } from './database.js';
 import { PAIR_COOKIE, pairCookieHeader, pairing } from './pairing.js';
 import { guardBridge } from './guardBridge.js';
 import { parseTargetFromSearch } from './hostTarget.js';
-import { exec } from 'child_process';
+import { exec, execSync } from 'child_process';
 import { promisify } from 'util';
 
 const execAsync = promisify(exec);
@@ -413,6 +413,29 @@ export function createApp(ptyManager: PtyManager, db?: Database, ssoConfig?: Git
   app.get('/api/agents', (c) => {
     const agents = globalAgentRegistry.listAgents();
     return c.json({ success: true, agents });
+  });
+
+  app.get('/api/workspace-status', (c) => {
+    const sessionId = c.req.query('sessionId');
+    if (!sessionId) {
+      return c.json({ success: false, error: 'No sessionId provided' });
+    }
+    const session = ptyManager.getSession(sessionId);
+    if (!session) {
+      return c.json({ success: false, error: 'No active session found' });
+    }
+    let cwd = session.cwd;
+    if (process.platform === 'linux' && session.shell.pid) {
+      try {
+        cwd = fs.readlinkSync(`/proc/${session.shell.pid}/cwd`);
+      } catch (e) {}
+    }
+    let gitBranch = 'main';
+    try {
+      gitBranch = execSync('git branch --show-current', { cwd, encoding: 'utf8' }).trim() || 'main';
+    } catch (e) {}
+
+    return c.json({ success: true, cwd, gitBranch });
   });
 
   app.get('/api/targets/docker', async (c) => {
@@ -936,7 +959,9 @@ if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
     const token = url.searchParams.get('token');
     const pairTok = pairTokenFromCookie(request.headers?.cookie);
 
-    if (!checkRateLimit(clientIp)) {
+    const agent = url.searchParams.get('agent') || 'bash';
+
+    if (agent !== 'bash' && !checkRateLimit(clientIp)) {
       database.logEvent('AUTH_FAILURE', JSON.stringify({ reason: 'RATE_LIMIT_EXCEEDED', ip: clientIp }));
       socket.write('HTTP/1.1 429 Too Many Requests\r\n\r\n');
       socket.destroy();

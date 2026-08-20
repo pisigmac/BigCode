@@ -60,6 +60,7 @@ const DEFAULT_PREFERENCES: TerminalPreferences = {
   themeName: 'darkplus',
   cursorStyle: 'block',
   cursorBlink: true,
+  idleTimeout: 1000,
 };
 
 export const App: React.FC = () => {
@@ -81,7 +82,7 @@ export const App: React.FC = () => {
         }
       }
     } catch (e) {}
-    return [{ id: 'tab-default', name: 'Dashboard', panes: [{ id: 'pane-1', sessionId: 'pane-1', agent: 'bash', title: 'bash' }], paneWidths: [] }];
+    return [{ id: 'tab-default', name: 'Dashboard', panes: [], paneWidths: [] }];
   });
 
   const [activeTabId, setActiveTabId] = useState<string>(() => {
@@ -208,6 +209,8 @@ export const App: React.FC = () => {
   const [honestyNote, setHonestyNote] = useState('');
   const [showTarget, setShowTarget] = useState(false);
 
+  const [paneIdleTimes, setPaneIdleTimes] = useState<Record<string, string>>({});
+
   useEffect(() => {
     const handlePaneFocus = (e: Event) => {
       const sId = (e as CustomEvent<{ sessionId: string }>).detail?.sessionId;
@@ -215,6 +218,17 @@ export const App: React.FC = () => {
     };
     window.addEventListener('pane-focus', handlePaneFocus);
     return () => window.removeEventListener('pane-focus', handlePaneFocus);
+  }, []);
+
+  useEffect(() => {
+    const handleIdleUpdate = (e: Event) => {
+      const { sessionId, statusText } = (e as CustomEvent<{ sessionId: string; statusText: string }>).detail || {};
+      if (sessionId !== undefined && statusText !== undefined) {
+        setPaneIdleTimes((prev) => ({ ...prev, [sessionId]: statusText }));
+      }
+    };
+    window.addEventListener('pane-idle-update', handleIdleUpdate);
+    return () => window.removeEventListener('pane-idle-update', handleIdleUpdate);
   }, []);
 
   const startResizing = (index: number, startEvent: React.MouseEvent) => {
@@ -284,6 +298,33 @@ export const App: React.FC = () => {
     localStorage.setItem(STORAGE_KEY_TIMELINE, showTimeline ? '1' : '0');
   }, [showTimeline]);
 
+  // Dynamic Workspace status (CWD & Git Branch) poller
+  useEffect(() => {
+    const activePaneId = focusedPaneId || panes[0]?.id;
+    if (!activePaneId) return;
+
+    let isMounted = true;
+    const pollStatus = async () => {
+      try {
+        const res = await authFetch(`/api/workspace-status?sessionId=${activePaneId}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (isMounted && data.success) {
+          if (data.cwd) setWorkspaceCwd(data.cwd);
+          if (data.gitBranch) setGitBranch(data.gitBranch);
+        }
+      } catch (err) {}
+    };
+
+    pollStatus();
+    const interval = setInterval(pollStatus, 2000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [focusedPaneId, panes[0]?.id]);
+
   // ENH-03: Cmd+K / Ctrl+K Global Keyboard Shortcut Listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -310,21 +351,8 @@ export const App: React.FC = () => {
       const available = (data.agents as RegisteredAgent[]).filter((a) => a.available && a.id !== 'bash');
       const honestDone = localStorage.getItem(STORAGE_KEY_HONEST) === '1';
       if (!honestDone) {
-        const picks = available.slice(0, 2);
-        const next: ActivePane[] =
-          picks.length === 0
-            ? [{ id: 'pane-1', sessionId: 'pane-1', agent: 'bash', title: 'bash' }]
-            : picks.map((a, i) => ({
-                id: `pane-${i + 1}`,
-                sessionId: `pane-${i + 1}`,
-                agent: a.id,
-                title: a.displayName,
-              }));
-        setPanes(next);
+        setPanes([]);
         localStorage.setItem(STORAGE_KEY_HONEST, '1');
-        if (picks.length === 0) {
-          setHonestyNote('No AI CLIs on PATH. Started bash. Install claude/codex/gemini and add a pane.');
-        }
         return;
       }
       setPanes((prev) => {
@@ -436,6 +464,19 @@ export const App: React.FC = () => {
                       <span className="status-dot"></span>
                       <span className="agent-name">{pane.agent}</span>
                       <span className="agent-session" style={{ opacity: 0.6, fontSize: '11px', marginLeft: '6px' }}>({pane.sessionId})</span>
+                      {pane.agent !== 'bash' && paneIdleTimes[pane.id] !== undefined && (
+                        <span
+                          className="agent-session"
+                          style={{
+                            color: paneIdleTimes[pane.id] === 'Active' ? '#58a6ff' : '#ff7b72',
+                            fontWeight: 'bold',
+                            fontSize: '11px',
+                            marginLeft: '6px'
+                          }}
+                        >
+                          ({paneIdleTimes[pane.id]})
+                        </span>
+                      )}
                     </div>
                     <button className="btn-close-pane" onClick={(e) => { e.stopPropagation(); removePane(pane.id); }} title="Close pane">×</button>
                   </div>
