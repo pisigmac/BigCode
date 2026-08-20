@@ -1,6 +1,7 @@
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
+import { fileURLToPath } from 'url';
 
 /**
  * Returns the central .bigcode directory in the user's home directory (~/.bigcode).
@@ -24,4 +25,12 @@ export function getBigCodeDir(): string {
  */
 export function getBigCodeFilePath(filename: string): string {
   return path.join(getBigCodeDir(), filename);
+}
+
+/**
+ * Returns the absolute path to the project root directory (repository root).
+ */
+export function getProjectRootDir(): string {
+  const currentFile = fileURLToPath(import.meta.url);
+  return path.resolve(path.dirname(currentFile), '../../');
 }

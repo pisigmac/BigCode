@@ -118,56 +118,73 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
     let isMounted = true;
     let reconnectTimeout: any = null;
 
-    const connectWs = () => {
-      if (!isMounted) return;
-      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${wsProtocol}//${window.location.host}/ws?sessionId=${encodeURIComponent(
-        sessionId
-      )}&session=${encodeURIComponent(sessionId)}&agent=${encodeURIComponent(agent)}${targetQuery(target)}`;
+      let disableReconnect = false;
 
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
-
-      ws.onopen = () => {
+      const connectWs = () => {
         if (!isMounted) return;
-        setStatus('connected');
-        ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
-      };
+        const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${wsProtocol}//${window.location.host}/ws?sessionId=${encodeURIComponent(
+          sessionId
+        )}&session=${encodeURIComponent(sessionId)}&agent=${encodeURIComponent(agent)}${targetQuery(target)}`;
 
-      ws.onclose = () => {
-        if (!isMounted) return;
-        setStatus('disconnected');
-        reconnectTimeout = setTimeout(connectWs, 3000);
-      };
+        const ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
 
-      ws.onerror = () => {
-        if (!isMounted) return;
-        setStatus('disconnected');
-      };
+        ws.onopen = () => {
+          if (!isMounted) return;
+          disableReconnect = false;
+          setStatus('connected');
+          ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
+          setTimeout(() => {
+            if (isMounted) term.focus();
+          }, 50);
+        };
 
-      ws.onmessage = (event) => {
-        if (!isMounted) return;
-        try {
-          const msg = JSON.parse(event.data);
-          if (msg.type === 'intercept') {
-            holdIdRef.current = msg.holdId || null;
-            setInterceptedCommand(msg.command);
-            if (onIntercept) {
-              onIntercept(msg.command);
-            }
-          } else if (msg.type === 'session_info') {
-            setFellBack(Boolean(msg.fellBack));
-            setResolvedCommand(msg.resolvedCommand || '');
-          } else if (msg.type === 'output') {
-            term.write(msg.data);
+        ws.onclose = () => {
+          if (!isMounted) return;
+          setStatus('disconnected');
+          if (disableReconnect) {
+            term.write(`\r\n\x1b[31m[System Error] Terminal execution failed. Reconnection disabled to prevent loops.\x1b[0m\r\n`);
+          } else {
+            term.write(`\r\n\x1b[33m[System] Connection lost. Reconnecting in 3s...\x1b[0m\r\n`);
+            reconnectTimeout = setTimeout(connectWs, 3000);
           }
-        } catch (e) {
-          term.write(event.data);
-        }
-      };
-    };
+        };
 
-    connectWs();
+        ws.onerror = () => {
+          if (!isMounted) return;
+          setStatus('disconnected');
+        };
+
+        ws.onmessage = (event) => {
+          if (!isMounted) return;
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'intercept') {
+              holdIdRef.current = msg.holdId || null;
+              setInterceptedCommand(msg.command);
+              if (onIntercept) {
+                onIntercept(msg.command);
+              }
+            } else if (msg.type === 'session_info') {
+              setFellBack(Boolean(msg.fellBack));
+              setResolvedCommand(msg.resolvedCommand || '');
+            } else if (msg.type === 'output') {
+              term.write(msg.data);
+            } else if (msg.type === 'error') {
+              disableReconnect = true;
+              term.write(`\r\n\x1b[31m[System Error] ${msg.message}\x1b[0m\r\n`);
+            } else if (msg.type === 'exit') {
+              disableReconnect = true;
+              term.write(`\r\n\x1b[33m[System] Process exited with code ${msg.exitCode}\x1b[0m\r\n`);
+            }
+          } catch (e) {
+            term.write(event.data);
+          }
+        };
+      };
+
+      connectWs();
 
     term.onData((data) => {
       if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
@@ -308,7 +325,10 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
             <select
               className="badge-agent agent-select"
               value={agent}
-              onChange={(e) => onAgentChange(e.target.value)}
+              onChange={(e) => {
+                onAgentChange(e.target.value);
+                e.target.blur();
+              }}
             >
               {(availableAgents && availableAgents.length
                 ? availableAgents

@@ -653,6 +653,10 @@ export function handleWebSocketConnection(ws: WebSocket, request: any, ptyManage
 
   // Session Recovery & Reattachment
   let session = ptyManager.reattachSession(sessionId);
+  if (session && session.agent !== agent) {
+    ptyManager.killSession(sessionId);
+    session = undefined;
+  }
   if (!session) {
     try {
       session = ptyManager.createSession(sessionId, agent, cwd, (exitInfo) => {

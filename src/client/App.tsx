@@ -76,6 +76,7 @@ export const App: React.FC = () => {
 
   const [registeredAgents, setRegisteredAgents] = useState<RegisteredAgent[]>([]);
   const [gitBranch, setGitBranch] = useState<string>('main');
+  const [workspaceCwd, setWorkspaceCwd] = useState<string>('');
   const [maximizedPaneId, setMaximizedPaneId] = useState<string | null>(null);
   const [showArena, setShowArena] = useState<boolean>(false);
   const [showQr, setShowQr] = useState<boolean>(false);
@@ -175,6 +176,7 @@ export const App: React.FC = () => {
       .then((res) => res.json())
       .then((data) => {
         if (data.gitBranch) setGitBranch(data.gitBranch);
+        if (data.workspace && data.workspace.cwd) setWorkspaceCwd(data.workspace.cwd);
       })
       .catch(() => {});
   }, []);
@@ -284,7 +286,12 @@ export const App: React.FC = () => {
             <button className="pane-icon-btn" onClick={() => setSidebarCollapsed((v) => !v)} title="Toggle sidebar">
               {sidebarCollapsed ? '»' : '«'}
             </button>
-            <span className="workspace-name">Workspace</span>
+            <span className="workspace-name" title={workspaceCwd}>
+              {workspaceCwd ? workspaceCwd.split('/').pop() : 'Workspace'}
+            </span>
+            <span className="workspace-path-subtitle" title={workspaceCwd} style={{ fontSize: '11px', opacity: 0.6, marginLeft: '8px', marginRight: '8px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '300px' }}>
+              ({workspaceCwd})
+            </span>
             <span className="branch-badge">{gitBranch}</span>
           </div>
           <div className="top-bar-actions">

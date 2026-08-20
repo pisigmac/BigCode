@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { getProjectRootDir } from './paths.js';
 
 export interface PersonaConfig {
   id: string;
@@ -17,7 +18,7 @@ export class PersonaRegistry {
   private personasMap: Map<string, PersonaConfig> = new Map();
 
   constructor(personasDir?: string) {
-    this.personasDir = personasDir || path.resolve(process.cwd(), 'personas');
+    this.personasDir = personasDir || path.resolve(getProjectRootDir(), 'personas');
     this.loadPersonas();
   }
 

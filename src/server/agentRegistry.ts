@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { execSync } from 'child_process';
+import { getProjectRootDir } from './paths.js';
 
 export interface AgentConfig {
   id: string;
@@ -21,7 +22,7 @@ export class AgentRegistry {
   private agentsMap: Map<string, AgentConfig> = new Map();
 
   constructor(agentsDir?: string) {
-    this.agentsDir = agentsDir || path.resolve(process.cwd(), 'agents');
+    this.agentsDir = agentsDir || path.resolve(getProjectRootDir(), 'agents');
     this.loadAgents();
   }
 
