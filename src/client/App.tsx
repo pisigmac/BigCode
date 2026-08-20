@@ -262,8 +262,9 @@ export const App: React.FC = () => {
                     <div className="agent-info">
                       <span className="status-dot"></span>
                       <span className="agent-name">{pane.agent}</span>
+                      <span className="agent-session" style={{ opacity: 0.6, fontSize: '11px', marginLeft: '6px' }}>({pane.sessionId})</span>
                     </div>
-                    <span className="agent-session">{pane.sessionId}</span>
+                    <button className="btn-close-pane" onClick={(e) => { e.stopPropagation(); removePane(pane.id); }} title="Close pane">×</button>
                   </div>
                 ))}
               </div>

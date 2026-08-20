@@ -192,6 +192,20 @@ html, body, #root {
   border-color: var(--border-focus);
 }
 
+.btn-close-pane {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.btn-close-pane:hover {
+  color: #ff4d4f;
+}
+
 .agent-info {
   display: flex;
   align-items: center;

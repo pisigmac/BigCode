@@ -70,9 +70,9 @@ fetch(url + '/check', {
   const rc = `shopt -s extdebug 2>/dev/null || true
 __bigcode_debug() {
   case "$BASH_COMMAND" in
-    __bigcode_*|trap*|shopt*|bigcode-allow*) return 0 ;;
+    __bigcode_*|trap*|shopt*|*bigcode-allow*) return 0 ;;
   esac
-  if ! bigcode-allow "$BASH_COMMAND"; then
+  if ! "${path.join(dir, 'bigcode-allow')}" "$BASH_COMMAND"; then
     echo "BigCode blocked: $BASH_COMMAND" >&2
     return 1
   fi
