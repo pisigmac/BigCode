@@ -195,9 +195,13 @@ async function createWindow() {
     },
   });
 
-  const appUrl = `http://localhost:${port}`;
+  const appUrl = `http://localhost:${port}/?token=${encodeURIComponent(authToken)}`;
   console.log(`Loading BigCode desktop interface from ${appUrl}`);
   mainWindow.loadURL(appUrl);
+
+  if (process.env.DEBUG === 'true') {
+    mainWindow.webContents.openDevTools();
+  }
 
   // External links open in system default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }: { url: string }) => {
