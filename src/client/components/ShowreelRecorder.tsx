@@ -1,3 +1,15 @@
+import React, { useState, useEffect } from 'react';
+
+interface RecordedFrame {
+  timestamp: string;
+  type: string;
+  details: string;
+}
+
+interface ShowreelRecorderProps {
+  onClose: () => void;
+}
+
 const getAuthToken = (): string =>
   (window as any).__ACT_TOKEN__ || new URLSearchParams(window.location.search).get('token') || '';
 
