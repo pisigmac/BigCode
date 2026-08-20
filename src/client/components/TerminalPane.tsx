@@ -141,6 +141,20 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       }
     });
 
+    // Notify when pane gets focus
+    term.onFocus(() => {
+      window.dispatchEvent(new CustomEvent('pane-focus', { detail: { sessionId } }));
+    });
+
+    // Direct input execution listener for Command History execution
+    const handleHistoryInput = (e: Event) => {
+      const text = (e as CustomEvent<{ text: string }>).detail?.text;
+      if (text && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'input', data: `${text}\r` }));
+      }
+    };
+    window.addEventListener(`pane-input-${sessionId}`, handleHistoryInput);
+
     termRef.current = term;
     fitAddonRef.current = fitAddon;
     searchAddonRef.current = searchAddon;
@@ -252,6 +266,7 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       window.removeEventListener('resize', handleResize);
       window.removeEventListener(BROADCAST_EVENT, onBroadcast);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener(`pane-input-${sessionId}`, handleHistoryInput);
       if (canvas) {
         canvas.removeEventListener('auxclick', handleAuxClick);
       }

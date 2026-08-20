@@ -14,6 +14,7 @@ import { GitDiffModal } from './components/GitDiffModal.tsx';
 import { RoiAnalyticsModal } from './components/RoiAnalyticsModal.tsx';
 import { SsoBar } from './components/SsoBar.tsx';
 import { LogsModal } from './components/LogsModal.tsx';
+import { HistoryPalette } from './components/HistoryPalette.tsx';
 import { sendTaskNotification } from './utils/notification.ts';
 import { broadcastToPanes } from './utils/bus.ts';
 import { authFetch, bootstrapSession } from './utils/auth.ts';
@@ -199,11 +200,22 @@ export const App: React.FC = () => {
   const [showDiff, setShowDiff] = useState<boolean>(false);
   const [showRoi, setShowRoi] = useState<boolean>(false);
   const [showLogs, setShowLogs] = useState<boolean>(false);
+  const [showHistory, setShowHistory] = useState<boolean>(false);
+  const [focusedPaneId, setFocusedPaneId] = useState<string | null>(null);
   const [showMore, setShowMore] = useState<boolean>(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => localStorage.getItem(STORAGE_KEY_SIDEBAR) === '1');
   const [showTimeline, setShowTimeline] = useState<boolean>(() => localStorage.getItem(STORAGE_KEY_TIMELINE) === '1');
   const [honestyNote, setHonestyNote] = useState('');
   const [showTarget, setShowTarget] = useState(false);
+
+  useEffect(() => {
+    const handlePaneFocus = (e: Event) => {
+      const sId = (e as CustomEvent<{ sessionId: string }>).detail?.sessionId;
+      if (sId) setFocusedPaneId(sId);
+    };
+    window.addEventListener('pane-focus', handlePaneFocus);
+    return () => window.removeEventListener('pane-focus', handlePaneFocus);
+  }, []);
 
   const startResizing = (index: number, startEvent: React.MouseEvent) => {
     startEvent.preventDefault();
@@ -278,6 +290,10 @@ export const App: React.FC = () => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setShowPalette((prev) => !prev);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        setShowHistory((prev) => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -741,6 +757,17 @@ export const App: React.FC = () => {
           preferences={preferences}
           onUpdatePreferences={(newPrefs) => setPreferences((prev) => ({ ...prev, ...newPrefs }))}
           onClose={() => setShowSettings(false)}
+        />
+
+        <HistoryPalette
+          isOpen={showHistory}
+          onClose={() => setShowHistory(false)}
+          onSelectCommand={(cmd) => {
+            const targetPaneId = focusedPaneId || panes[0]?.id;
+            if (targetPaneId) {
+              window.dispatchEvent(new CustomEvent(`pane-input-${targetPaneId}`, { detail: { text: cmd } }));
+            }
+          }}
         />
       </main>
     </div>
