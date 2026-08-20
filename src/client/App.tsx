@@ -92,6 +92,55 @@ export const App: React.FC = () => {
   const [showTimeline, setShowTimeline] = useState<boolean>(() => localStorage.getItem(STORAGE_KEY_TIMELINE) === '1');
   const [honestyNote, setHonestyNote] = useState('');
   const [showTarget, setShowTarget] = useState(false);
+  const [paneWidths, setPaneWidths] = useState<number[]>([]);
+
+  // Initialize pane widths equally when number of panes changes
+  useEffect(() => {
+    if (panes.length === 0) {
+      setPaneWidths([]);
+      return;
+    }
+    setPaneWidths(Array(panes.length).fill(100 / panes.length));
+  }, [panes.length]);
+
+  const startResizing = (index: number, startEvent: React.MouseEvent) => {
+    startEvent.preventDefault();
+    const container = startEvent.currentTarget.parentElement;
+    if (!container) return;
+
+    const containerWidth = container.clientWidth;
+    const startX = startEvent.clientX;
+    const startWidths = [...paneWidths];
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const deltaX = moveEvent.clientX - startX;
+      const deltaPercent = (deltaX / containerWidth) * 100;
+
+      const nextWidths = [...startWidths];
+      const leftIndex = index;
+      const rightIndex = index + 1;
+
+      const newLeftWidth = startWidths[leftIndex] + deltaPercent;
+      const newRightWidth = startWidths[rightIndex] - deltaPercent;
+
+      // Enforce a minimum width of 15% for each pane to prevent collapses
+      if (newLeftWidth > 15 && newRightWidth > 15) {
+        nextWidths[leftIndex] = newLeftWidth;
+        nextWidths[rightIndex] = newRightWidth;
+        setPaneWidths(nextWidths);
+      }
+    };
+
+    const handleMouseUp = () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      // Trigger a resize event to inform xterm instances to refit
+      window.dispatchEvent(new Event('resize'));
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
 
   // ENH-01: Save layout persistence whenever panes array changes
   useEffect(() => {
@@ -372,22 +421,51 @@ export const App: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div className="terminal-split-wrapper" style={{ position: 'relative' }}>
-            {panes.map((pane) => (
-              <TerminalPane
-                key={pane.id}
-                sessionId={pane.sessionId}
-                agent={pane.agent}
-                title={pane.title}
-                isMaximized={maximizedPaneId === pane.id}
-                preferences={preferences}
-                onToggleMaximize={() => setMaximizedPaneId(maximizedPaneId === pane.id ? null : pane.id)}
-                onClose={() => removePane(pane.id)}
-                onRenameTitle={(newTitle) => renamePane(pane.id, newTitle)}
-                onAgentChange={(newAgent) => changeAgent(pane.id, newAgent)}
-                availableAgents={registeredAgents}
-                target={pane.target}
-              />
+          <div className="terminal-split-wrapper" style={{ position: 'relative', display: 'flex', width: '100%', height: '100%' }}>
+            {panes.map((pane, index) => (
+              <React.Fragment key={pane.id}>
+                <div
+                  className="terminal-pane-container"
+                  style={{
+                    flex: paneWidths[index] !== undefined ? `0 0 ${paneWidths[index]}%` : '1 1 0%',
+                    minWidth: '150px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <TerminalPane
+                    sessionId={pane.sessionId}
+                    agent={pane.agent}
+                    title={pane.title}
+                    isMaximized={maximizedPaneId === pane.id}
+                    preferences={preferences}
+                    onToggleMaximize={() => setMaximizedPaneId(maximizedPaneId === pane.id ? null : pane.id)}
+                    onClose={() => removePane(pane.id)}
+                    onRenameTitle={(newTitle) => renamePane(pane.id, newTitle)}
+                    onAgentChange={(newAgent) => changeAgent(pane.id, newAgent)}
+                    availableAgents={registeredAgents}
+                    target={pane.target}
+                  />
+                </div>
+                {index < panes.length - 1 && (
+                  <div
+                    className="pane-resize-divider"
+                    onMouseDown={(e) => startResizing(index, e)}
+                    style={{
+                      width: '6px',
+                      cursor: 'col-resize',
+                      background: 'transparent',
+                      zIndex: 100,
+                      marginLeft: '-3px',
+                      marginRight: '-3px',
+                      transition: 'background 0.2s',
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.background = 'var(--accent-blue, #2188ff)'}
+                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                  />
+                )}
+              </React.Fragment>
             ))}
           </div>
         )}
