@@ -39,7 +39,16 @@ export interface RegisteredAgent {
   available?: boolean;
 }
 
+export interface Tab {
+  id: string;
+  name: string;
+  panes: ActivePane[];
+  paneWidths: number[];
+}
+
 const STORAGE_KEY_PANES = '__BIGCODE_PANES_LAYOUT__';
+const STORAGE_KEY_TABS = '__BIGCODE_TABS_LAYOUT__';
+const STORAGE_KEY_ACTIVE_TAB = '__BIGCODE_ACTIVE_TAB__';
 const STORAGE_KEY_PREFS = '__BIGCODE_TERMINAL_PREFS__';
 const STORAGE_KEY_SIDEBAR = '__BIGCODE_SIDEBAR_COLLAPSED__';
 const STORAGE_KEY_TIMELINE = '__BIGCODE_SHOW_TIMELINE__';
@@ -53,17 +62,85 @@ const DEFAULT_PREFERENCES: TerminalPreferences = {
 };
 
 export const App: React.FC = () => {
-  // ENH-01: Terminal Layout Session Persistence (localStorage)
-  const [panes, setPanes] = useState<ActivePane[]>(() => {
+  // Tabs Layout State
+  const [tabs, setTabs] = useState<Tab[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_PANES);
+      const saved = localStorage.getItem(STORAGE_KEY_TABS);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch (e) {}
-    return [{ id: 'pane-1', sessionId: 'pane-1', agent: 'bash', title: 'bash' }];
+    try {
+      const savedPanes = localStorage.getItem(STORAGE_KEY_PANES);
+      if (savedPanes) {
+        const parsedPanes = JSON.parse(savedPanes);
+        if (Array.isArray(parsedPanes) && parsedPanes.length > 0) {
+          return [{ id: 'tab-default', name: 'Dashboard', panes: parsedPanes, paneWidths: [] }];
+        }
+      }
+    } catch (e) {}
+    return [{ id: 'tab-default', name: 'Dashboard', panes: [{ id: 'pane-1', sessionId: 'pane-1', agent: 'bash', title: 'bash' }], paneWidths: [] }];
   });
+
+  const [activeTabId, setActiveTabId] = useState<string>(() => {
+    try {
+      const savedActive = localStorage.getItem(STORAGE_KEY_ACTIVE_TAB);
+      if (savedActive) return savedActive;
+    } catch (e) {}
+    return tabs[0]?.id || 'tab-default';
+  });
+
+  const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0] || { id: 'tab-default', name: 'Dashboard', panes: [], paneWidths: [] };
+  const panes = activeTab.panes;
+  const paneWidths = activeTab.paneWidths;
+
+  const setPanes = (updater: ActivePane[] | ((prev: ActivePane[]) => ActivePane[])) => {
+    setTabs((prevTabs) =>
+      prevTabs.map((t) => {
+        if (t.id !== activeTabId) return t;
+        const nextPanes = typeof updater === 'function' ? updater(t.panes) : updater;
+        return { ...t, panes: nextPanes };
+      })
+    );
+  };
+
+  const setPaneWidths = (updater: number[] | ((prev: number[]) => number[])) => {
+    setTabs((prevTabs) =>
+      prevTabs.map((t) => {
+        if (t.id !== activeTabId) return t;
+        const nextWidths = typeof updater === 'function' ? updater(t.paneWidths) : updater;
+        return { ...t, paneWidths: nextWidths };
+      })
+    );
+  };
+
+  const addTab = () => {
+    const nextIdx = tabs.length + 1;
+    const newId = `tab-${Date.now().toString().slice(-4)}`;
+    setTabs((prev) => [
+      ...prev,
+      { id: newId, name: `Workspace ${nextIdx}`, panes: [{ id: `pane-${Date.now().toString().slice(-4)}`, sessionId: `pane-${Date.now().toString().slice(-4)}`, agent: 'bash', title: 'bash' }], paneWidths: [] }
+    ]);
+    setActiveTabId(newId);
+  };
+
+  const removeTab = (tabId: string) => {
+    if (tabs.length <= 1) return;
+    const tabIndex = tabs.findIndex(t => t.id === tabId);
+    const nextTabs = tabs.filter((t) => t.id !== tabId);
+    setTabs(nextTabs);
+    if (activeTabId === tabId) {
+      const nextActiveIndex = tabIndex > 0 ? tabIndex - 1 : 0;
+      setActiveTabId(nextTabs[nextActiveIndex].id);
+    }
+  };
+
+  const renameTab = (tabId: string, newName: string) => {
+    setTabs((prev) =>
+      prev.map((t) => (t.id === tabId ? { ...t, name: newName } : t))
+    );
+  };
 
   // ENH-05: Terminal Customization Preferences
   const [preferences, setPreferences] = useState<TerminalPreferences>(() => {
@@ -92,16 +169,6 @@ export const App: React.FC = () => {
   const [showTimeline, setShowTimeline] = useState<boolean>(() => localStorage.getItem(STORAGE_KEY_TIMELINE) === '1');
   const [honestyNote, setHonestyNote] = useState('');
   const [showTarget, setShowTarget] = useState(false);
-  const [paneWidths, setPaneWidths] = useState<number[]>([]);
-
-  // Initialize pane widths equally when number of panes changes
-  useEffect(() => {
-    if (panes.length === 0) {
-      setPaneWidths([]);
-      return;
-    }
-    setPaneWidths(Array(panes.length).fill(100 / panes.length));
-  }, [panes.length]);
 
   const startResizing = (index: number, startEvent: React.MouseEvent) => {
     startEvent.preventDefault();
@@ -142,12 +209,18 @@ export const App: React.FC = () => {
     window.addEventListener('mouseup', handleMouseUp);
   };
 
-  // ENH-01: Save layout persistence whenever panes array changes
+  // Save layout persistence whenever tabs or activeTabId changes
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY_PANES, JSON.stringify(panes));
+      localStorage.setItem(STORAGE_KEY_TABS, JSON.stringify(tabs));
     } catch (e) {}
-  }, [panes]);
+  }, [tabs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_ACTIVE_TAB, activeTabId);
+    } catch (e) {}
+  }, [activeTabId]);
 
   // ENH-05: Save preferences whenever preferences state changes
   useEffect(() => {
@@ -388,6 +461,74 @@ export const App: React.FC = () => {
         )}
 
         {showTimeline && <TimeTravelScrubber />}
+
+        {/* Workspace Tabs Bar */}
+        <div className="workspace-tabs-bar" style={{ display: 'flex', background: '#161b22', borderBottom: '1px solid #30363d', overflowX: 'auto', alignItems: 'center' }}>
+          {tabs.map((tab) => {
+            const isActive = tab.id === activeTabId;
+            return (
+              <div
+                key={tab.id}
+                onClick={() => setActiveTabId(tab.id)}
+                style={{
+                  padding: '10px 16px',
+                  background: isActive ? '#0d1117' : 'transparent',
+                  borderRight: '1px solid #30363d',
+                  borderBottom: isActive ? 'none' : '1px solid #30363d',
+                  borderTop: isActive ? '2px solid #58a6ff' : 'none',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  color: isActive ? '#ffffff' : '#8b949e',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  userSelect: 'none',
+                  fontWeight: isActive ? 600 : 'normal',
+                }}
+                onDoubleClick={() => {
+                  const newName = prompt('Enter new tab name:', tab.name);
+                  if (newName && newName.trim()) renameTab(tab.id, newName.trim());
+                }}
+              >
+                <span>{tab.name}</span>
+                {tabs.length > 1 && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); removeTab(tab.id); }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#8b949e',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      padding: '2px',
+                    }}
+                    title="Close tab"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <button
+            onClick={addTab}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#58a6ff',
+              cursor: 'pointer',
+              padding: '10px 16px',
+              fontSize: '13px',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+            title="Create a new terminal cockpit tab"
+          >
+            ➕ Add Tab
+          </button>
+        </div>
 
         {panes.length === 0 ? (
           <div className="empty-panes-placeholder" style={{
