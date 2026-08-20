@@ -111,6 +111,16 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
     term.open(containerRef.current);
     fitAddon.fit();
 
+    // Copy-on-select capability: automatically copy highlighted text to clipboard
+    term.onSelectionChange(() => {
+      if (term.hasSelection()) {
+        const selection = term.getSelection();
+        if (selection) {
+          navigator.clipboard.writeText(selection).catch(() => {});
+        }
+      }
+    });
+
     termRef.current = term;
     fitAddonRef.current = fitAddon;
     searchAddonRef.current = searchAddon;
