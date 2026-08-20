@@ -23,6 +23,12 @@ let mainWindow: any = null;
 let tray: any = null;
 let serverProcess: ChildProcess | null = null;
 let serverPort = 8080;
+
+// Fix VAAPI and Wayland/Vulkan issues on Linux
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('disable-features', 'Vulkan');
+  app.commandLine.appendSwitch('disable-accelerated-video-decode');
+}
 let authToken = '';
 
 // GAP D-04: Single Instance Lock
