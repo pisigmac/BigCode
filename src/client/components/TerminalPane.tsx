@@ -50,6 +50,7 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
   const [copyToast, setCopyToast] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
+  const [findResult, setFindResult] = useState<'found' | 'not-found' | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [fellBack, setFellBack] = useState(false);
   const [resolvedCommand, setResolvedCommand] = useState('');
@@ -332,9 +333,14 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
   };
 
   const handleFind = (next = true) => {
-    if (!searchAddonRef.current || !findQuery) return;
-    if (next) searchAddonRef.current.findNext(findQuery);
-    else searchAddonRef.current.findPrevious(findQuery);
+    if (!searchAddonRef.current || !findQuery) {
+      setFindResult(null);
+      return;
+    }
+    const found = next
+      ? searchAddonRef.current.findNext(findQuery)
+      : searchAddonRef.current.findPrevious(findQuery);
+    setFindResult(found ? 'found' : 'not-found');
   };
 
   const handlePaste = async () => {
@@ -468,20 +474,33 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       </div>
 
       {findOpen && (
-        <div className="pane-find-bar">
+        <div className="pane-find-bar" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <input
             autoFocus
             value={findQuery}
             placeholder="Find in output…"
-            onChange={(e) => setFindQuery(e.target.value)}
+            onChange={(e) => {
+              setFindQuery(e.target.value);
+              setFindResult(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleFind(!e.shiftKey);
               if (e.key === 'Escape') setFindOpen(false);
             }}
+            style={{
+              border: findResult === 'not-found' ? '1px solid #ff7b72' : findResult === 'found' ? '1px solid #3fb950' : '1px solid var(--border-color)',
+              outline: 'none',
+              padding: '4px 8px',
+              borderRadius: '4px',
+              background: '#0d1117',
+              color: '#e6edf3',
+            }}
           />
+          {findResult === 'not-found' && <span style={{ color: '#ff7b72', fontSize: '11px', fontWeight: 600, paddingRight: '4px' }}>No match</span>}
+          {findResult === 'found' && <span style={{ color: '#3fb950', fontSize: '11px', fontWeight: 600, paddingRight: '4px' }}>Match found</span>}
           <button className="pane-icon-btn" onClick={() => handleFind(false)}>Prev</button>
           <button className="pane-icon-btn" onClick={() => handleFind(true)}>Next</button>
-          <button className="pane-icon-btn" onClick={() => setFindOpen(false)}>✕</button>
+          <button className="pane-icon-btn" onClick={() => { setFindOpen(false); setFindResult(null); }}>✕</button>
         </div>
       )}
 
