@@ -88,6 +88,7 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       cursorStyle: preferences?.cursorStyle || 'block',
       fontSize: preferences?.fontSize || 14,
       fontFamily: 'Consolas, "Liberation Mono", Menlo, Courier, monospace',
+      wordSeparator: ' ()[]{}\'"', // Customize separators to allow easy path/URL selection
       theme: {
         background: themeColors.background,
         foreground: themeColors.foreground,
@@ -110,6 +111,24 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
     term.loadAddon(searchAddon);
     term.open(containerRef.current);
     fitAddon.fit();
+
+    // Middle-click paste handler
+    const canvas = containerRef.current;
+    const handleAuxClick = (e: MouseEvent) => {
+      if (e.button === 1) { // Middle click
+        e.preventDefault();
+        navigator.clipboard.readText()
+          .then((text) => {
+            if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+              wsRef.current.send(JSON.stringify({ type: 'input', data: text }));
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    if (canvas) {
+      canvas.addEventListener('auxclick', handleAuxClick);
+    }
 
     // Copy-on-select capability: automatically copy highlighted text to clipboard
     term.onSelectionChange(() => {
@@ -232,6 +251,9 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
       window.removeEventListener('resize', handleResize);
       window.removeEventListener(BROADCAST_EVENT, onBroadcast);
       window.removeEventListener('keydown', onKey);
+      if (canvas) {
+        canvas.removeEventListener('auxclick', handleAuxClick);
+      }
       if (wsRef.current) wsRef.current.close();
       term.dispose();
     };
@@ -472,6 +494,13 @@ export const TerminalPane: React.FC<TerminalPaneProps> = ({
         }}
         onClick={() => setMenu(null)}
       />
+
+      {status === 'connecting' && (
+        <div className="terminal-overlay-banner reconnecting">
+          <span className="spinner">🔄</span>
+          <span>Connection lost. Reconnecting...</span>
+        </div>
+      )}
 
       {menu && (
         <div className="pane-context-menu" style={{ top: menu.y, left: menu.x }}>
